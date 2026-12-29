@@ -39,9 +39,51 @@
     laneBComplete: false,
     feedback: { text: "", color: "#34d399", timer: 0 },
     storm: { x: -200, y: 0, radius: 150, active: false, vx: 65 },
+    particles: [],
+    lastTickAngle: 0,
+    lastWarningTime: 0,
   };
 
   let audioCtx = null;
+  let oceanGain = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function startOceanAudio() {
+    try {
+      const ctxA = ensureAudio();
+      if (oceanGain) return;
+      const bufferSize = ctxA.sampleRate * 2;
+      const buffer = ctxA.createBuffer(1, bufferSize, ctxA.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = ctxA.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = ctxA.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 320;
+
+      oceanGain = ctxA.createGain();
+      oceanGain.gain.value = 0.035;
+
+      noise.connect(filter);
+      filter.connect(oceanGain);
+      oceanGain.connect(ctxA.destination);
+      noise.start();
+    } catch {
+      // Ignore audio errors
+    }
+  }
 
   function playTone(type) {
     try {
@@ -64,6 +106,20 @@
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
         osc.start(now);
         osc.stop(now + 0.28);
+      } else if (type === "tick") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc.start(now);
+        osc.stop(now + 0.03);
+      } else if (type === "warning") {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(440, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
       } else {
         osc.type = "triangle";
         osc.frequency.setValueAtTime(180, now);
@@ -78,11 +134,29 @@
     }
   }
 
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 90;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        life: 0.6 + Math.random() * 0.4,
+        maxLife: 1.0,
+        color,
+        size: 2 + Math.random() * 2.5,
+      });
+    }
+  }
+
   function showFeedback(text, isSuccess) {
     state.feedback.text = text;
     state.feedback.color = isSuccess ? "#34d399" : "#ef4444";
     state.feedback.timer = 1.4;
     playTone(isSuccess ? "success" : "error");
+    spawnParticles(state.width * 0.5, state.height * 0.5, state.feedback.color, 16);
   }
 
   const STAR_NAMES = ["Polaris", "Sirius", "Vega", "Rigel", "Altair", "Aldebaran"];
@@ -356,6 +430,18 @@
             : "The sun rose before the star bearings were charted. Set sail again!"
         );
         return;
+      }
+
+      // Compass rotation tick sound every 15 degrees
+      if (Math.abs(shortestAngleDiff(state.needleAngle, state.lastTickAngle)) > 0.26) {
+        state.lastTickAngle = state.needleAngle;
+        playTone("tick");
+      }
+
+      // Warning sound when pressure enters redline
+      if (state.pressure >= 75 && state.time - state.lastWarningTime > 1.2) {
+        state.lastWarningTime = state.time;
+        playTone("warning");
       }
 
       // Check ring alignments (wider ±8° tolerance in Level 1 tutorial, ±5° in higher levels)
@@ -1193,6 +1279,17 @@
       ctx.restore();
     }
 
+    // Render particles
+    state.particles.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
     // Level 1 Beginner Step-by-Step Tutorial Guide
     if (state.isPlaying && state.level === 1) {
       const identifiedCount = state.stars.filter((s) => s.identified).length;
@@ -1384,6 +1481,7 @@
 
   document.getElementById("btnBeginVoyage").addEventListener("click", () => {
     storyIntroModal.classList.add("hidden");
+    startOceanAudio();
     state.isPlaying = true;
     gameHud.classList.remove("hidden");
     controlBar.classList.remove("hidden");
