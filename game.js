@@ -83,14 +83,14 @@
   const STAR_NAMES = ["Polaris", "Sirius", "Vega", "Rigel", "Altair", "Aldebaran"];
 
   function initStars() {
-    const count = 5;
+    const count = state.level >= 2 ? 6 : 5;
     const tutorialDegs = [0, 90, 180, 270, 45];
     state.stars = [];
     for (let i = 0; i < count; i++) {
       const deg =
         state.level === 1
           ? tutorialDegs[i]
-          : Math.floor((i * (360 / count) + 15 + Math.random() * 35) % 360);
+          : Math.floor((i * (360 / count) + 17 + Math.random() * 40) % 360);
       const angle = (deg * Math.PI) / 180;
       state.stars.push({
         name: STAR_NAMES[i % STAR_NAMES.length],
@@ -264,6 +264,13 @@
     const springStiffness = 28;
     const friction = 6.5;
     state.needleVelocity += diff * springStiffness * dt;
+
+    // Atmospheric declination storm gusts in Level 2+
+    if (state.isPlaying && state.level >= 2) {
+      const stormGust = Math.sin(state.time * 1.7) * Math.cos(state.time * 0.8) * 1.8;
+      state.needleVelocity += stormGust * dt;
+    }
+
     state.needleVelocity *= Math.exp(-friction * dt);
     state.needleAngle = normalizeAngle(state.needleAngle + state.needleVelocity * dt);
 
@@ -365,13 +372,14 @@
       ? Math.min(1, Math.max(0, 1 - state.timerSeconds / state.maxTimerSeconds))
       : 0;
 
-    // Interpolate Night -> Twilight -> Sunrise
+    // Interpolate Night -> Twilight -> Sunrise (darker storm-night base in Level 2+)
+    const isStormLevel = state.level >= 2;
     let topColor, midColor, botColor;
     if (dawnProgress < 0.5) {
       const p = dawnProgress * 2;
-      topColor = lerpColor(0x040b18, 0x161b3a, p);
-      midColor = lerpColor(0x071830, 0x2c2b56, p);
-      botColor = lerpColor(0x030a16, 0x101c34, p);
+      topColor = lerpColor(isStormLevel ? 0x02040a : 0x040b18, 0x161b3a, p);
+      midColor = lerpColor(isStormLevel ? 0x040c1a : 0x071830, 0x2c2b56, p);
+      botColor = lerpColor(isStormLevel ? 0x010409 : 0x030a16, 0x101c34, p);
     } else {
       const p = (dawnProgress - 0.5) * 2;
       topColor = lerpColor(0x161b3a, 0x2d1b4e, p);
@@ -555,6 +563,36 @@
     drawIsland(chartX + chartW * 0.16, chartY + chartH * 0.72, 54, 0.4);
     drawIsland(chartX + chartW * 0.78, chartY + chartH * 0.26, 68, -0.3);
     drawIsland(chartX + chartW * 0.72, chartY + chartH * 0.76, 42, 1.1);
+
+    // Split sea chart lanes in Level 2+
+    if (state.level >= 2) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(138, 43, 43, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      // Upper lane
+      ctx.beginPath();
+      ctx.moveTo(chartX + 24, chartY + chartH * 0.28);
+      ctx.quadraticCurveTo(
+        chartX + chartW * 0.5,
+        chartY + chartH * 0.18,
+        chartX + chartW - 24,
+        chartY + chartH * 0.34
+      );
+      ctx.stroke();
+
+      // Lower lane
+      ctx.beginPath();
+      ctx.moveTo(chartX + 24, chartY + chartH * 0.72);
+      ctx.quadraticCurveTo(
+        chartX + chartW * 0.5,
+        chartY + chartH * 0.82,
+        chartX + chartW - 24,
+        chartY + chartH * 0.66
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Chart border frame
     ctx.strokeStyle = "rgba(84, 52, 24, 0.55)";
