@@ -23,7 +23,21 @@
     pressure: 65,
     starsAligned: 0,
     starsTotal: 3,
+    activeRing: 0,
+    rings: [],
   };
+
+  function initRings() {
+    const fracs = [0.74, 0.56, 0.38];
+    state.rings = fracs.map((frac, idx) => ({
+      frac,
+      angle: normalizeAngle((idx * 1.3 + 0.5) % (Math.PI * 2)),
+      targetAngle: normalizeAngle(Math.random() * Math.PI * 2),
+      aligned: false,
+    }));
+    state.activeRing = 0;
+    state.starsAligned = 0;
+  }
 
   function resizeCanvas() {
     state.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -48,6 +62,27 @@
     state.mouseX = e.clientX;
     state.mouseY = e.clientY;
     state.hasMouse = true;
+
+    if (state.isPlaying) {
+      const cx = state.width * 0.5;
+      const cy = state.height * 0.5;
+      const astrolabeR = Math.min(state.width, state.height) * 0.14 * 0.86;
+      const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+
+      // Select closest ring if clicked inside astrolabe
+      if (dist <= astrolabeR) {
+        let bestIdx = 0;
+        let bestDiff = Infinity;
+        state.rings.forEach((ring, idx) => {
+          const d = Math.abs(dist - astrolabeR * ring.frac);
+          if (d < bestDiff) {
+            bestDiff = d;
+            bestIdx = idx;
+          }
+        });
+        state.activeRing = bestIdx;
+      }
+    }
   }
 
   function onPointerUp() {
@@ -72,11 +107,23 @@
 
     if (state.keys.left) {
       state.targetAngle = normalizeAngle(state.targetAngle - keySpeed * dt);
+      if (state.isPlaying && state.rings[state.activeRing]) {
+        const ring = state.rings[state.activeRing];
+        if (!ring.aligned) ring.angle = normalizeAngle(ring.angle - keySpeed * dt);
+      }
     } else if (state.keys.right) {
       state.targetAngle = normalizeAngle(state.targetAngle + keySpeed * dt);
+      if (state.isPlaying && state.rings[state.activeRing]) {
+        const ring = state.rings[state.activeRing];
+        if (!ring.aligned) ring.angle = normalizeAngle(ring.angle + keySpeed * dt);
+      }
     } else if (state.hasMouse && (state.isDragging || state.isPlaying)) {
       // Clockwise azimuth from North (0 rad = up)
       state.targetAngle = normalizeAngle(Math.atan2(state.mouseX - cx, -(state.mouseY - cy)));
+      if (state.isPlaying && state.isDragging && state.rings[state.activeRing]) {
+        const ring = state.rings[state.activeRing];
+        if (!ring.aligned) ring.angle = state.targetAngle;
+      }
     } else if (!state.isPlaying) {
       state.targetAngle = normalizeAngle(Math.sin(state.time * 0.9) * 0.08);
     }
@@ -89,6 +136,24 @@
     if (state.isPlaying) {
       state.timerSeconds = Math.max(0, state.timerSeconds - dt);
       state.pressure = 62 + Math.sin(state.time * 0.6) * 14;
+
+      // Check ring alignments (within ~5 degrees)
+      let alignedCount = 0;
+      state.rings.forEach((ring) => {
+        if (!ring.aligned && Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle)) < 0.09) {
+          ring.angle = ring.targetAngle;
+          ring.aligned = true;
+        }
+        if (ring.aligned) alignedCount++;
+      });
+      state.starsAligned = alignedCount;
+
+      if (alignedCount === state.starsTotal) {
+        state.level += 1;
+        state.timerSeconds = Math.max(45, 120 - (state.level - 1) * 10);
+        initRings();
+      }
+
       updateHud();
     }
   }
@@ -409,15 +474,47 @@
     ctx.arc(0, 0, faceRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Circular altitude rings (almucantars)
-    const altitudeFractions = [0.22, 0.4, 0.58, 0.74];
-    altitudeFractions.forEach((frac, idx) => {
+    // Circular altitude rings (almucantars) with interactive alignment notches & target stars
+    state.rings.forEach((ring, idx) => {
+      const r = faceRadius * ring.frac;
+      const isActive = state.isPlaying && idx === state.activeRing;
+
+      // Ring circle
       ctx.save();
-      ctx.strokeStyle = idx % 2 === 0 ? "rgba(231, 198, 108, 0.3)" : "rgba(120, 175, 230, 0.22)";
-      ctx.lineWidth = 1;
-      if (idx % 2 === 1) ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = ring.aligned
+        ? "#6ee7b7"
+        : isActive
+        ? "#f6e3a8"
+        : "rgba(231, 198, 108, 0.35)";
+      ctx.lineWidth = isActive ? 2.5 : 1.5;
+      if (!isActive && !ring.aligned) ctx.setLineDash([5, 4]);
       ctx.beginPath();
-      ctx.arc(0, 0, faceRadius * frac, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Target star marker on the ring
+      const tx = Math.sin(ring.targetAngle) * r;
+      const ty = -Math.cos(ring.targetAngle) * r;
+      ctx.save();
+      ctx.fillStyle = ring.aligned ? "#6ee7b7" : "#7dd3fc";
+      ctx.shadowColor = ring.aligned ? "#6ee7b7" : "#38bdf8";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(tx, ty, isActive ? 5 : 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Player-rotatable brass notch on the ring
+      const nx = Math.sin(ring.angle) * r;
+      const ny = -Math.cos(ring.angle) * r;
+      ctx.save();
+      ctx.fillStyle = ring.aligned ? "#6ee7b7" : isActive ? "#f59e0b" : "#d4af37";
+      ctx.strokeStyle = "#0b1021";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(nx, ny, isActive ? 6.5 : 5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
       ctx.restore();
     });
@@ -667,6 +764,13 @@
     if (e.key === "Escape" && state.isPlaying) {
       pauseGame();
     }
+    if (e.key === "1") state.activeRing = 0;
+    if (e.key === "2") state.activeRing = 1;
+    if (e.key === "3") state.activeRing = 2;
+    if (e.key === "Tab" && state.isPlaying) {
+      e.preventDefault();
+      state.activeRing = (state.activeRing + 1) % state.rings.length;
+    }
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") state.keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = true;
     if (e.key === "Shift") state.keys.shift = true;
@@ -682,6 +786,7 @@
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointerup", onPointerUp);
+  initRings();
   resizeCanvas();
   requestAnimationFrame(gameLoop);
 })();
