@@ -38,6 +38,7 @@
     laneAComplete: false,
     laneBComplete: false,
     feedback: { text: "", color: "#34d399", timer: 0 },
+    storm: { x: -200, y: 0, radius: 150, active: false, vx: 65 },
   };
 
   let audioCtx = null;
@@ -295,10 +296,22 @@
     const friction = 6.5;
     state.needleVelocity += diff * springStiffness * dt;
 
-    // Atmospheric declination storm gusts in Level 2+
+    // Moving Atmospheric Declination Storm in Level 2+
     if (state.isPlaying && state.level >= 2) {
-      const stormGust = Math.sin(state.time * 1.7) * Math.cos(state.time * 0.8) * 1.8;
-      state.needleVelocity += stormGust * dt;
+      state.storm.x += state.storm.vx * dt;
+      state.storm.y = cy + Math.sin(state.time * 0.5) * 60;
+      if (state.storm.x > state.width + 260) {
+        state.storm.x = -260;
+      }
+      const distToAstrolabe = Math.hypot(state.storm.x - cx, state.storm.y - cy);
+      state.storm.active = distToAstrolabe < state.storm.radius + Math.min(state.width, state.height) * 0.14;
+
+      if (state.storm.active) {
+        const stormGust = Math.sin(state.time * 2.4) * 1.15;
+        state.needleVelocity += stormGust * dt;
+      }
+    } else {
+      state.storm.active = false;
     }
 
     state.needleVelocity *= Math.exp(-friction * dt);
@@ -1102,6 +1115,42 @@
 
     const gaugeRadius = Math.min(width, height) * 0.065;
     drawPressureGauge(desk.deskX + desk.deskW * 0.14, height * 0.5, gaugeRadius);
+
+    // Moving Declination Storm Animation & Warning Indicator (Level 2+)
+    if (state.isPlaying && state.level >= 2) {
+      const s = state.storm;
+      ctx.save();
+      const cloudGrad = ctx.createRadialGradient(s.x, s.y, 10, s.x, s.y, s.radius);
+      cloudGrad.addColorStop(0, "rgba(15, 23, 42, 0.55)");
+      cloudGrad.addColorStop(0.6, "rgba(30, 41, 59, 0.3)");
+      cloudGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = cloudGrad;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle storm wind/rain streaks
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i++) {
+        const rx = s.x - s.radius * 0.5 + ((i * 43 + time * 120) % s.radius);
+        const ry = s.y - s.radius * 0.4 + ((i * 29 + time * 160) % (s.radius * 0.8));
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 10, ry + 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (s.active) {
+        ctx.save();
+        ctx.fillStyle = "rgba(234, 179, 8, 0.9)";
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("⚡ DECLINATION STORM — COMPENSATE AIM", width * 0.5, 82);
+        ctx.restore();
+      }
+    }
 
     // Visual alignment / error feedback badge
     if (state.feedback.timer > 0 && state.feedback.text) {
