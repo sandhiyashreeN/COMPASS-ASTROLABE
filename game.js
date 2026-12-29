@@ -33,7 +33,52 @@
     stars: [],
     targetStarIndex: 0,
     triangulatedAngle: null,
+    feedback: { text: "", color: "#34d399", timer: 0 },
   };
+
+  let audioCtx = null;
+
+  function playTone(type) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "success") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.09);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.linearRampToValueAtTime(120, now + 0.18);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+    } catch {
+      // Ignore audio errors if blocked by browser policy
+    }
+  }
+
+  function showFeedback(text, isSuccess) {
+    state.feedback.text = text;
+    state.feedback.color = isSuccess ? "#34d399" : "#ef4444";
+    state.feedback.timer = 1.4;
+    playTone(isSuccess ? "success" : "error");
+  }
 
   const STAR_NAMES = ["Polaris", "Sirius", "Vega", "Rigel", "Altair", "Aldebaran"];
 
@@ -117,19 +162,25 @@
       const astrolabeR = Math.min(state.width, state.height) * 0.14 * 0.86;
       const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
 
-      // Check if player clicked on the target star to identify it
+      // Check if player clicked on a star to identify it
       const starOrbitR = Math.min(state.width, state.height) * 0.14 * 1.24;
       const targetStar = state.stars[state.targetStarIndex];
-      if (targetStar && !targetStar.identified) {
-        const sx = cx + Math.sin(targetStar.angle) * starOrbitR;
-        const sy = cy - Math.cos(targetStar.angle) * starOrbitR;
+      state.stars.forEach((star, idx) => {
+        const sx = cx + Math.sin(star.angle) * starOrbitR;
+        const sy = cy - Math.cos(star.angle) * starOrbitR;
         if (Math.hypot(e.clientX - sx, e.clientY - sy) < 22) {
-          targetStar.identified = true;
-          updateTriangulation();
-          const nextIdx = state.stars.findIndex((s) => !s.identified);
-          if (nextIdx !== -1) state.targetStarIndex = nextIdx;
+          if (idx === state.targetStarIndex && !star.identified) {
+            star.identified = true;
+            updateTriangulation();
+            showFeedback(`${star.name} Locked!`, true);
+            const nextIdx = state.stars.findIndex((s) => !s.identified);
+            if (nextIdx !== -1) state.targetStarIndex = nextIdx;
+          } else if (!star.identified) {
+            state.pressure = Math.min(100, state.pressure + 12);
+            showFeedback(`Wrong Star (${star.name})`, false);
+          }
         }
-      }
+      });
 
       // Select closest ring if clicked inside astrolabe
       if (dist <= astrolabeR) {
@@ -241,10 +292,15 @@
         if (!ring.aligned && Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle)) < 0.09) {
           ring.angle = ring.targetAngle;
           ring.aligned = true;
+          showFeedback("Ring Aligned!", true);
         }
         if (ring.aligned) alignedCount++;
       });
       state.starsAligned = alignedCount;
+
+      if (state.feedback.timer > 0) {
+        state.feedback.timer = Math.max(0, state.feedback.timer - dt);
+      }
 
       if (alignedCount === state.starsTotal) {
         state.level += 1;
@@ -949,6 +1005,20 @@
 
     const gaugeRadius = Math.min(width, height) * 0.065;
     drawPressureGauge(desk.deskX + desk.deskW * 0.14, height * 0.5, gaugeRadius);
+
+    // Visual alignment / error feedback badge
+    if (state.feedback.timer > 0 && state.feedback.text) {
+      const alpha = Math.min(1, state.feedback.timer / 0.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = state.feedback.color;
+      ctx.font = "700 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+      ctx.shadowBlur = 8;
+      ctx.fillText(state.feedback.text, width * 0.5, height * 0.5 - compassRadius * 1.48);
+      ctx.restore();
+    }
 
     // Critical pressure redline warning vignette
     if (state.isPlaying && state.pressure >= 80) {
