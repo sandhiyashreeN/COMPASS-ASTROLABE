@@ -130,6 +130,29 @@
     </div>
   </div>
 
+  <!-- Level Complete Modal -->
+  <div id="levelCompleteModal" class="modal-overlay hidden" role="dialog" aria-labelledby="levelCompleteTitle">
+    <div class="modal-card">
+      <div class="success-emblem" aria-hidden="true">✦</div>
+      <h2 id="levelCompleteTitle" class="modal-title">Level 1 Complete!</h2>
+      <div class="stats-grid">
+        <div class="stat-row">
+          <span>Final Score</span>
+          <strong id="statScore">0</strong>
+        </div>
+        <div class="stat-row">
+          <span>Remaining Time</span>
+          <strong id="statTime">00:00</strong>
+        </div>
+        <div class="stat-row">
+          <span>Pressure Performance</span>
+          <strong id="statPressure">Steady</strong>
+        </div>
+      </div>
+      <button id="btnNextLevel" class="menu-btn primary" type="button">Continue to Level 2</button>
+    </div>
+  </div>
+
   <!-- Game Over / Pressure Overload Modal -->
   <div id="gameOverModal" class="modal-overlay hidden" role="dialog" aria-labelledby="gameOverTitle">
     <div class="modal-card">

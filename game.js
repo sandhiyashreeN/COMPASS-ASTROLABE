@@ -312,12 +312,8 @@
       }
 
       if (alignedCount === state.starsTotal && state.triangulatedAngle !== null) {
-        showFeedback(`Level ${state.level} Complete! Course Charted`, true);
-        state.level += 1;
-        state.maxTimerSeconds = Math.max(60, 180 - (state.level - 1) * 15);
-        state.timerSeconds = state.maxTimerSeconds;
-        initRings();
-        initStars();
+        triggerLevelComplete();
+        return;
       }
 
       updateHud();
@@ -1106,6 +1102,49 @@
   const gameOverModal = document.getElementById("gameOverModal");
   const gameOverTitle = document.getElementById("gameOverTitle");
   const gameOverText = document.getElementById("gameOverText");
+  const levelCompleteModal = document.getElementById("levelCompleteModal");
+  const levelCompleteTitle = document.getElementById("levelCompleteTitle");
+  const statScore = document.getElementById("statScore");
+  const statTime = document.getElementById("statTime");
+  const statPressure = document.getElementById("statPressure");
+  const btnNextLevel = document.getElementById("btnNextLevel");
+
+  function triggerLevelComplete() {
+    state.isPlaying = false;
+    playTone("success");
+    gameHud.classList.add("hidden");
+    controlBar.classList.add("hidden");
+
+    const score = Math.round(
+      state.timerSeconds * 10 + (100 - state.pressure) * 5 + state.level * 100
+    );
+    const mins = Math.floor(state.timerSeconds / 60);
+    const secs = Math.floor(state.timerSeconds % 60);
+    const pressurePerf =
+      state.pressure < 50 ? "Steady" : state.pressure < 80 ? "Good" : "Close Call";
+
+    levelCompleteTitle.textContent = `Level ${state.level} Complete!`;
+    statScore.textContent = score;
+    statTime.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    statPressure.textContent = pressurePerf;
+    btnNextLevel.textContent = `Continue to Level ${state.level + 1}`;
+    levelCompleteModal.classList.remove("hidden");
+  }
+
+  btnNextLevel.addEventListener("click", () => {
+    levelCompleteModal.classList.add("hidden");
+    state.level += 1;
+    state.maxTimerSeconds = Math.max(60, 180 - (state.level - 1) * 15);
+    state.timerSeconds = state.maxTimerSeconds;
+    state.pressure = 25;
+    state.pressureNeedle = 25;
+    initRings();
+    initStars();
+    state.isPlaying = true;
+    gameHud.classList.remove("hidden");
+    controlBar.classList.remove("hidden");
+    updateHud();
+  });
 
   function triggerGameOver(title, message) {
     state.isPlaying = false;
