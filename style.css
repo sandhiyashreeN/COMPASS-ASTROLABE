@@ -140,6 +140,19 @@ body {
   line-height: 1.5;
 }
 
+.story-card {
+  max-width: 460px;
+}
+
+.story-text {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 1.02rem;
+  font-style: italic;
+  color: #e6dcc0;
+  line-height: 1.7;
+  margin-bottom: 26px;
+}
+
 .instructions-list {
   list-style: none;
   text-align: left;

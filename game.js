@@ -487,13 +487,19 @@
 
   // Menu & Modal Wiring
   const mainMenu = document.getElementById("mainMenu");
+  const storyIntroModal = document.getElementById("storyIntroModal");
   const instructionsModal = document.getElementById("instructionsModal");
   const settingsModal = document.getElementById("settingsModal");
   const exitModal = document.getElementById("exitModal");
 
   document.getElementById("btnPlay").addEventListener("click", () => {
-    state.isPlaying = true;
     mainMenu.classList.add("hidden");
+    storyIntroModal.classList.remove("hidden");
+  });
+
+  document.getElementById("btnBeginVoyage").addEventListener("click", () => {
+    storyIntroModal.classList.add("hidden");
+    state.isPlaying = true;
   });
 
   document.getElementById("btnInstructions").addEventListener("click", () => {
