@@ -265,7 +265,9 @@
           const prevDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
           ring.angle = normalizeAngle(ring.angle - keySpeed * dt);
           const newDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
-          if (newDiff > prevDiff) state.pressure = Math.min(100, state.pressure + 18 * dt);
+          if (newDiff > prevDiff) {
+            state.pressure = Math.min(100, state.pressure + (state.level >= 2 ? 28 : 18) * dt);
+          }
         }
       }
     } else if (state.keys.right) {
@@ -276,7 +278,9 @@
           const prevDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
           ring.angle = normalizeAngle(ring.angle + keySpeed * dt);
           const newDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
-          if (newDiff > prevDiff) state.pressure = Math.min(100, state.pressure + 18 * dt);
+          if (newDiff > prevDiff) {
+            state.pressure = Math.min(100, state.pressure + (state.level >= 2 ? 28 : 18) * dt);
+          }
         }
       }
     } else if (state.hasMouse && (state.isDragging || state.isPlaying)) {
@@ -328,17 +332,27 @@
 
     if (state.isPlaying) {
       state.timerSeconds = Math.max(0, state.timerSeconds - dt);
-      // Natural pressure decay when steady
-      state.pressure = Math.max(10, state.pressure - 4.5 * dt);
+      // Pressure dynamics: Level 2+ adds delayed-alignment & storm pressure
+      if (state.level >= 2) {
+        if (state.starsAligned < state.starsTotal) {
+          state.pressure = Math.min(100, state.pressure + 2.2 * dt);
+        } else {
+          state.pressure = Math.max(10, state.pressure - 3.5 * dt);
+        }
+        if (state.storm.active) {
+          state.pressure = Math.min(100, state.pressure + 4.5 * dt);
+        }
+      } else {
+        state.pressure = Math.max(10, state.pressure - 4.5 * dt);
+      }
       state.pressureNeedle += (state.pressure - state.pressureNeedle) * Math.min(1, dt * 8);
 
-      if (state.pressure >= 100 || state.timerSeconds <= 0) {
+      const redlineLimit = state.level >= 2 ? 80 : 100;
+      if (state.pressure >= redlineLimit || state.timerSeconds <= 0) {
         triggerGameOver(
-          state.pressure >= 100
-            ? "Pressure Overload!"
-            : "Dawn Has Broken",
-          state.pressure >= 100
-            ? "The astrolabe's brass springs gave way under critical pressure. Steady your hand and try again."
+          state.pressure >= redlineLimit ? "Redline Crossed!" : "Dawn Has Broken",
+          state.pressure >= redlineLimit
+            ? "The astrolabe crossed the critical pressure redline. Steady your hand and try again."
             : "The sun rose before the star bearings were charted. Set sail again!"
         );
         return;
