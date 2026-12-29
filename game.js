@@ -222,6 +222,18 @@
       state.pressure = Math.max(10, state.pressure - 4.5 * dt);
       state.pressureNeedle += (state.pressure - state.pressureNeedle) * Math.min(1, dt * 8);
 
+      if (state.pressure >= 100 || state.timerSeconds <= 0) {
+        triggerGameOver(
+          state.pressure >= 100
+            ? "Pressure Overload!"
+            : "Dawn Has Broken",
+          state.pressure >= 100
+            ? "The astrolabe's brass springs gave way under critical pressure. Steady your hand and try again."
+            : "The sun rose before the star bearings were charted. Set sail again!"
+        );
+        return;
+      }
+
       // Check ring alignments (within ~5 degrees)
       let alignedCount = 0;
       state.rings.forEach((ring) => {
@@ -904,6 +916,23 @@
 
     const gaugeRadius = Math.min(width, height) * 0.065;
     drawPressureGauge(desk.deskX + desk.deskW * 0.14, height * 0.5, gaugeRadius);
+
+    // Critical pressure redline warning vignette
+    if (state.isPlaying && state.pressure >= 80) {
+      const intensity = ((state.pressure - 80) / 20) * (0.25 + Math.sin(time * 9) * 0.1);
+      const warnGrad = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.5,
+        Math.min(width, height) * 0.28,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.72
+      );
+      warnGrad.addColorStop(0, "rgba(220, 38, 38, 0)");
+      warnGrad.addColorStop(1, `rgba(220, 38, 38, ${Math.max(0.08, intensity)})`);
+      ctx.fillStyle = warnGrad;
+      ctx.fillRect(0, 0, width, height);
+    }
   }
 
   function gameLoop(timestamp) {
@@ -923,6 +952,30 @@
   const instructionsModal = document.getElementById("instructionsModal");
   const settingsModal = document.getElementById("settingsModal");
   const exitModal = document.getElementById("exitModal");
+  const gameOverModal = document.getElementById("gameOverModal");
+  const gameOverTitle = document.getElementById("gameOverTitle");
+  const gameOverText = document.getElementById("gameOverText");
+
+  function triggerGameOver(title, message) {
+    state.isPlaying = false;
+    gameHud.classList.add("hidden");
+    gameOverTitle.textContent = title;
+    gameOverText.textContent = message;
+    gameOverModal.classList.remove("hidden");
+  }
+
+  document.getElementById("btnRetry").addEventListener("click", () => {
+    gameOverModal.classList.add("hidden");
+    state.pressure = 25;
+    state.pressureNeedle = 25;
+    state.timerSeconds = 120;
+    state.level = 1;
+    initRings();
+    initStars();
+    state.isPlaying = true;
+    gameHud.classList.remove("hidden");
+    updateHud();
+  });
   const gameHud = document.getElementById("gameHud");
   const hudLevel = document.getElementById("hudLevel");
   const hudTimer = document.getElementById("hudTimer");
