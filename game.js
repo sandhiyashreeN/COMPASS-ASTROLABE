@@ -22,7 +22,9 @@
     lanternGlow: true,
     level: 1,
     timerSeconds: 120,
-    pressure: 65,
+    pressure: 25,
+    pressureNeedle: 25,
+    lastActionTime: 0,
     starsAligned: 0,
     starsTotal: 3,
     activeRing: 0,
@@ -103,6 +105,12 @@
     state.hasMouse = true;
 
     if (state.isPlaying) {
+      const now = state.time;
+      if (now - state.lastActionTime < 0.35) {
+        state.pressure = Math.min(100, state.pressure + 8);
+      }
+      state.lastActionTime = now;
+
       const cx = state.width * 0.5;
       const cy = state.height * 0.5;
       const astrolabeR = Math.min(state.width, state.height) * 0.14 * 0.86;
@@ -162,13 +170,23 @@
       state.targetAngle = normalizeAngle(state.targetAngle - keySpeed * dt);
       if (state.isPlaying && state.rings[state.activeRing]) {
         const ring = state.rings[state.activeRing];
-        if (!ring.aligned) ring.angle = normalizeAngle(ring.angle - keySpeed * dt);
+        if (!ring.aligned) {
+          const prevDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
+          ring.angle = normalizeAngle(ring.angle - keySpeed * dt);
+          const newDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
+          if (newDiff > prevDiff) state.pressure = Math.min(100, state.pressure + 18 * dt);
+        }
       }
     } else if (state.keys.right) {
       state.targetAngle = normalizeAngle(state.targetAngle + keySpeed * dt);
       if (state.isPlaying && state.rings[state.activeRing]) {
         const ring = state.rings[state.activeRing];
-        if (!ring.aligned) ring.angle = normalizeAngle(ring.angle + keySpeed * dt);
+        if (!ring.aligned) {
+          const prevDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
+          ring.angle = normalizeAngle(ring.angle + keySpeed * dt);
+          const newDiff = Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle));
+          if (newDiff > prevDiff) state.pressure = Math.min(100, state.pressure + 18 * dt);
+        }
       }
     } else if (state.hasMouse && (state.isDragging || state.isPlaying)) {
       // Clockwise azimuth from North (0 rad = up)
@@ -200,7 +218,9 @@
 
     if (state.isPlaying) {
       state.timerSeconds = Math.max(0, state.timerSeconds - dt);
-      state.pressure = 62 + Math.sin(state.time * 0.6) * 14;
+      // Natural pressure decay when steady
+      state.pressure = Math.max(10, state.pressure - 4.5 * dt);
+      state.pressureNeedle += (state.pressure - state.pressureNeedle) * Math.min(1, dt * 8);
 
       // Check ring alignments (within ~5 degrees)
       let alignedCount = 0;
@@ -797,6 +817,80 @@
     context.closePath();
   }
 
+  function drawPressureGauge(cx, cy, radius) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    const isCritical = state.pressure >= 80;
+    const pulse = isCritical ? 0.6 + Math.sin(state.time * 10) * 0.4 : 0;
+
+    // Brass bezel
+    ctx.shadowColor = isCritical ? `rgba(239, 68, 68, ${pulse})` : "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = isCritical ? 22 : 14;
+    ctx.fillStyle = "#b8892d";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = "transparent";
+
+    // Dial face
+    ctx.fillStyle = "#f4e8c1";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Critical Redline arc (80% - 100%)
+    const startAngle = Math.PI * 0.75;
+    const endAngle = Math.PI * 2.25;
+    const redStart = startAngle + (endAngle - startAngle) * 0.8;
+
+    ctx.strokeStyle = "#dc2626";
+    ctx.lineWidth = Math.max(4, radius * 0.1);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.72, redStart, endAngle);
+    ctx.stroke();
+
+    // Gauge ticks
+    for (let i = 0; i <= 10; i++) {
+      const a = startAngle + ((endAngle - startAngle) * i) / 10;
+      const r1 = radius * 0.62;
+      const r2 = radius * 0.78;
+      ctx.strokeStyle = i >= 8 ? "#dc2626" : "#3b2314";
+      ctx.lineWidth = i % 2 === 0 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // Moving pressure needle
+    const needleA = startAngle + ((endAngle - startAngle) * state.pressureNeedle) / 100;
+    ctx.save();
+    ctx.rotate(needleA);
+    ctx.strokeStyle = isCritical ? "#dc2626" : "#1e293b";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.12, 0);
+    ctx.lineTo(radius * 0.7, 0);
+    ctx.stroke();
+    ctx.restore();
+
+    // Center cap
+    ctx.fillStyle = "#3b2314";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = isCritical ? "#dc2626" : "#3b2314";
+    ctx.font = `700 ${Math.max(8, Math.round(radius * 0.16))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(isCritical ? "CRITICAL" : "PRESSURE", 0, radius * 0.45);
+
+    ctx.restore();
+  }
+
   function render() {
     const { width, height, time } = state;
 
@@ -807,6 +901,9 @@
 
     const compassRadius = Math.min(width, height) * 0.14;
     drawCompassAstrolabe(width * 0.5, height * 0.5, compassRadius);
+
+    const gaugeRadius = Math.min(width, height) * 0.065;
+    drawPressureGauge(desk.deskX + desk.deskW * 0.14, height * 0.5, gaugeRadius);
   }
 
   function gameLoop(timestamp) {
