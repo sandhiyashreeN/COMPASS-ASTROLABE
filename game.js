@@ -22,6 +22,7 @@
     lanternGlow: true,
     level: 1,
     timerSeconds: 120,
+    maxTimerSeconds: 120,
     pressure: 25,
     pressureNeedle: 25,
     lastActionTime: 0,
@@ -247,7 +248,8 @@
 
       if (alignedCount === state.starsTotal) {
         state.level += 1;
-        state.timerSeconds = Math.max(45, 120 - (state.level - 1) * 10);
+        state.maxTimerSeconds = Math.max(45, 120 - (state.level - 1) * 10);
+        state.timerSeconds = state.maxTimerSeconds;
         initRings();
       }
 
@@ -282,11 +284,42 @@
     hudProgressText.textContent = `${state.starsAligned} / ${state.starsTotal}`;
   }
 
+  function lerpColor(a, b, t) {
+    const ar = (a >> 16) & 255;
+    const ag = (a >> 8) & 255;
+    const ab = a & 255;
+    const br = (b >> 16) & 255;
+    const bg = (b >> 8) & 255;
+    const bb = b & 255;
+    const r = Math.round(ar + (br - ar) * t);
+    const g = Math.round(ag + (bg - ag) * t);
+    const bl = Math.round(ab + (bb - ab) * t);
+    return `rgb(${r}, ${g}, ${bl})`;
+  }
+
   function drawOceanBackground(w, h, t) {
+    const dawnProgress = state.isPlaying
+      ? Math.min(1, Math.max(0, 1 - state.timerSeconds / state.maxTimerSeconds))
+      : 0;
+
+    // Interpolate Night -> Twilight -> Sunrise
+    let topColor, midColor, botColor;
+    if (dawnProgress < 0.5) {
+      const p = dawnProgress * 2;
+      topColor = lerpColor(0x040b18, 0x161b3a, p);
+      midColor = lerpColor(0x071830, 0x2c2b56, p);
+      botColor = lerpColor(0x030a16, 0x101c34, p);
+    } else {
+      const p = (dawnProgress - 0.5) * 2;
+      topColor = lerpColor(0x161b3a, 0x2d1b4e, p);
+      midColor = lerpColor(0x2c2b56, 0xc2593f, p);
+      botColor = lerpColor(0x101c34, 0xf59e0b, p);
+    }
+
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, "#040b18");
-    grad.addColorStop(0.5, "#071830");
-    grad.addColorStop(1, "#030a16");
+    grad.addColorStop(0, topColor);
+    grad.addColorStop(0.55, midColor);
+    grad.addColorStop(1, botColor);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
@@ -968,6 +1001,7 @@
     gameOverModal.classList.add("hidden");
     state.pressure = 25;
     state.pressureNeedle = 25;
+    state.maxTimerSeconds = 120;
     state.timerSeconds = 120;
     state.level = 1;
     initRings();
