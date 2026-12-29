@@ -12,6 +12,9 @@
     mouseY: 0,
     hasMouse: false,
     needleAngle: -Math.PI / 2,
+    isPlaying: false,
+    oceanMotion: true,
+    lanternGlow: true,
   };
 
   function resizeCanvas() {
@@ -58,23 +61,25 @@
     ctx.fillRect(0, 0, w, h);
 
     // Subtle animated ocean swells
-    ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const yBase = (h / 6) * i + 30;
-      ctx.beginPath();
-      ctx.strokeStyle = `rgba(56, 130, 196, ${0.05 + (i % 2) * 0.03})`;
-      ctx.lineWidth = 1.5;
-      for (let x = 0; x <= w; x += 24) {
-        const y =
-          yBase +
-          Math.sin(x * 0.008 + t * 0.7 + i * 1.1) * 10 +
-          Math.cos(x * 0.015 - t * 0.4 + i) * 5;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    if (state.oceanMotion) {
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const yBase = (h / 6) * i + 30;
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(56, 130, 196, ${0.05 + (i % 2) * 0.03})`;
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= w; x += 24) {
+          const y =
+            yBase +
+            Math.sin(x * 0.008 + t * 0.7 + i * 1.1) * 10 +
+            Math.cos(x * 0.015 - t * 0.4 + i) * 5;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   function drawCartographersDesk(w, h) {
@@ -121,20 +126,22 @@
     }
 
     // Warm lantern ambient glow from top-left
-    const lanternFlicker = 0.92 + Math.sin(state.time * 5.2) * 0.04;
-    const glow = ctx.createRadialGradient(
-      deskX + deskW * 0.14,
-      deskY + deskH * 0.16,
-      10,
-      deskX + deskW * 0.14,
-      deskY + deskH * 0.16,
-      Math.max(deskW, deskH) * 0.75
-    );
-    glow.addColorStop(0, `rgba(255, 196, 100, ${0.18 * lanternFlicker})`);
-    glow.addColorStop(0.5, `rgba(255, 160, 60, ${0.06 * lanternFlicker})`);
-    glow.addColorStop(1, "rgba(0, 0, 0, 0.25)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(deskX, deskY, deskW, deskH);
+    if (state.lanternGlow) {
+      const lanternFlicker = 0.92 + Math.sin(state.time * 5.2) * 0.04;
+      const glow = ctx.createRadialGradient(
+        deskX + deskW * 0.14,
+        deskY + deskH * 0.16,
+        10,
+        deskX + deskW * 0.14,
+        deskY + deskH * 0.16,
+        Math.max(deskW, deskH) * 0.75
+      );
+      glow.addColorStop(0, `rgba(255, 196, 100, ${0.18 * lanternFlicker})`);
+      glow.addColorStop(0.5, `rgba(255, 160, 60, ${0.06 * lanternFlicker})`);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0.25)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(deskX, deskY, deskW, deskH);
+    }
     ctx.restore();
 
     // Brass desk border trim
@@ -477,6 +484,62 @@
 
     requestAnimationFrame(gameLoop);
   }
+
+  // Menu & Modal Wiring
+  const mainMenu = document.getElementById("mainMenu");
+  const instructionsModal = document.getElementById("instructionsModal");
+  const settingsModal = document.getElementById("settingsModal");
+  const exitModal = document.getElementById("exitModal");
+
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    state.isPlaying = true;
+    mainMenu.classList.add("hidden");
+  });
+
+  document.getElementById("btnInstructions").addEventListener("click", () => {
+    mainMenu.classList.add("hidden");
+    instructionsModal.classList.remove("hidden");
+  });
+
+  document.getElementById("btnCloseInstructions").addEventListener("click", () => {
+    instructionsModal.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+
+  document.getElementById("btnSettings").addEventListener("click", () => {
+    mainMenu.classList.add("hidden");
+    settingsModal.classList.remove("hidden");
+  });
+
+  document.getElementById("btnCloseSettings").addEventListener("click", () => {
+    settingsModal.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+
+  document.getElementById("btnExit").addEventListener("click", () => {
+    mainMenu.classList.add("hidden");
+    exitModal.classList.remove("hidden");
+  });
+
+  document.getElementById("btnReturnMenu").addEventListener("click", () => {
+    exitModal.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  });
+
+  document.getElementById("optOceanMotion").addEventListener("change", (e) => {
+    state.oceanMotion = e.target.checked;
+  });
+
+  document.getElementById("optLanternGlow").addEventListener("change", (e) => {
+    state.lanternGlow = e.target.checked;
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.isPlaying) {
+      state.isPlaying = false;
+      mainMenu.classList.remove("hidden");
+    }
+  });
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("pointermove", onPointerMove);

@@ -8,6 +8,63 @@
 </head>
 <body>
   <canvas id="gameCanvas" aria-label="Compass Astrolabe Game Canvas"></canvas>
+
+  <!-- Main Menu Overlay -->
+  <div id="mainMenu" class="menu-overlay" role="dialog" aria-labelledby="gameTitle">
+    <div class="menu-card">
+      <div class="menu-emblem" aria-hidden="true">✦</div>
+      <h1 id="gameTitle" class="menu-title">Compass Astrolabe</h1>
+      <p class="menu-subtitle">Chart the Unknown Seas</p>
+
+      <nav class="menu-buttons" aria-label="Main Menu">
+        <button id="btnPlay" class="menu-btn primary" type="button">Play</button>
+        <button id="btnInstructions" class="menu-btn" type="button">Instructions</button>
+        <button id="btnSettings" class="menu-btn" type="button">Settings</button>
+        <button id="btnExit" class="menu-btn danger" type="button">Exit</button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Instructions Modal -->
+  <div id="instructionsModal" class="modal-overlay hidden" role="dialog" aria-labelledby="instructionsTitle">
+    <div class="modal-card">
+      <h2 id="instructionsTitle" class="modal-title">Instructions</h2>
+      <ul class="instructions-list">
+        <li><strong>Aim the Compass:</strong> Move your cursor or finger to guide the magnetic needle.</li>
+        <li><strong>Chart Your Course:</strong> Use the astrolabe and sea chart to align bearings.</li>
+        <li><strong>Pause / Menu:</strong> Press <kbd>Esc</kbd> at any time to return to the main menu.</li>
+      </ul>
+      <button id="btnCloseInstructions" class="menu-btn primary" type="button">Back</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-overlay hidden" role="dialog" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <h2 id="settingsTitle" class="modal-title">Settings</h2>
+      <div class="settings-group">
+        <label class="setting-row">
+          <span>Ambient Ocean Motion</span>
+          <input id="optOceanMotion" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Lantern Warmth Glow</span>
+          <input id="optLanternGlow" type="checkbox" checked />
+        </label>
+      </div>
+      <button id="btnCloseSettings" class="menu-btn primary" type="button">Back</button>
+    </div>
+  </div>
+
+  <!-- Exit Screen -->
+  <div id="exitModal" class="modal-overlay hidden" role="dialog" aria-labelledby="exitTitle">
+    <div class="modal-card">
+      <h2 id="exitTitle" class="modal-title">Fair Winds, Navigator</h2>
+      <p class="modal-text">You may now close this tab or return to the deck.</p>
+      <button id="btnReturnMenu" class="menu-btn primary" type="button">Return to Menu</button>
+    </div>
+  </div>
+
   <script src="game.js"></script>
 </body>
 </html>
