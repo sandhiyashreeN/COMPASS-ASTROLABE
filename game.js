@@ -32,6 +32,7 @@
     rings: [],
     stars: [],
     targetStarIndex: 0,
+    dualTargets: [],
     triangulatedAngle: null,
     feedback: { text: "", color: "#34d399", timer: 0 },
   };
@@ -100,6 +101,7 @@
       });
     }
     state.targetStarIndex = 0;
+    state.dualTargets = state.level >= 2 ? [0, 3] : [0];
     state.triangulatedAngle = null;
   }
 
@@ -177,12 +179,13 @@
         const sx = cx + Math.sin(star.angle) * starOrbitR;
         const sy = cy - Math.cos(star.angle) * starOrbitR;
         if (Math.hypot(e.clientX - sx, e.clientY - sy) < 22) {
-          if (idx === state.targetStarIndex && !star.identified) {
+          const isValidTarget = state.dualTargets.includes(idx);
+          if (isValidTarget && !star.identified) {
             star.identified = true;
             updateTriangulation();
             showFeedback(`${star.name} Locked!`, true);
-            const nextIdx = state.stars.findIndex((s) => !s.identified);
-            if (nextIdx !== -1) state.targetStarIndex = nextIdx;
+            const nextIdx = state.dualTargets.find((i) => !state.stars[i].identified);
+            if (nextIdx !== undefined) state.targetStarIndex = nextIdx;
           } else if (!star.identified) {
             state.pressure = Math.min(100, state.pressure + 12);
             showFeedback(`Wrong Star (${star.name})`, false);
@@ -340,13 +343,19 @@
     hudLevel.textContent = state.level;
     hudTimer.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     hudBearing.textContent = formatBearing(state.needleAngle);
-    const targetStar = state.stars[state.targetStarIndex];
-    if (targetStar) {
-      const courseText =
-        state.triangulatedAngle !== null
-          ? `Course: ${formatBearing(state.triangulatedAngle)}`
-          : `${targetStar.name} · ${formatBearing(targetStar.angle)}`;
-      hudTargetStar.textContent = courseText;
+    if (state.triangulatedAngle !== null) {
+      hudTargetStar.textContent = `Course: ${formatBearing(state.triangulatedAngle)}`;
+    } else if (state.level >= 2 && state.dualTargets.length === 2) {
+      const s1 = state.stars[state.dualTargets[0]];
+      const s2 = state.stars[state.dualTargets[1]];
+      if (s1 && s2) {
+        hudTargetStar.textContent = `${s1.name} (${s1.deg}°) & ${s2.name} (${s2.deg}°)`;
+      }
+    } else {
+      const targetStar = state.stars[state.targetStarIndex];
+      if (targetStar) {
+        hudTargetStar.textContent = `${targetStar.name} · ${formatBearing(targetStar.angle)}`;
+      }
     }
     hudPressureBar.style.width = `${Math.round(state.pressure)}%`;
     const pct = (state.starsAligned / state.starsTotal) * 100;
@@ -852,7 +861,7 @@
       state.stars.forEach((star, idx) => {
         const sx = Math.sin(star.angle) * starOrbitR;
         const sy = -Math.cos(star.angle) * starOrbitR;
-        const isTarget = idx === state.targetStarIndex;
+        const isTarget = state.dualTargets.includes(idx) && !star.identified;
         const twinkle = 0.8 + Math.sin(state.time * 3 + idx) * 0.2;
 
         ctx.save();
