@@ -29,6 +29,7 @@
     rings: [],
     stars: [],
     targetStarIndex: 0,
+    triangulatedAngle: null,
   };
 
   const STAR_NAMES = ["Polaris", "Sirius", "Vega", "Rigel", "Altair", "Aldebaran"];
@@ -47,6 +48,22 @@
       });
     }
     state.targetStarIndex = 0;
+    state.triangulatedAngle = null;
+  }
+
+  function updateTriangulation() {
+    const identified = state.stars.filter((s) => s.identified);
+    if (identified.length < 2) {
+      state.triangulatedAngle = null;
+      return;
+    }
+    let sumX = 0;
+    let sumY = 0;
+    identified.forEach((s) => {
+      sumX += Math.sin(s.angle);
+      sumY += -Math.cos(s.angle);
+    });
+    state.triangulatedAngle = normalizeAngle(Math.atan2(sumX, -sumY));
   }
 
   function initRings() {
@@ -99,6 +116,7 @@
         const sy = cy - Math.cos(targetStar.angle) * starOrbitR;
         if (Math.hypot(e.clientX - sx, e.clientY - sy) < 22) {
           targetStar.identified = true;
+          updateTriangulation();
           const nextIdx = state.stars.findIndex((s) => !s.identified);
           if (nextIdx !== -1) state.targetStarIndex = nextIdx;
         }
@@ -220,7 +238,11 @@
     hudBearing.textContent = formatBearing(state.needleAngle);
     const targetStar = state.stars[state.targetStarIndex];
     if (targetStar) {
-      hudTargetStar.textContent = `${targetStar.name} · ${formatBearing(targetStar.angle)}`;
+      const courseText =
+        state.triangulatedAngle !== null
+          ? `Course: ${formatBearing(state.triangulatedAngle)}`
+          : `${targetStar.name} · ${formatBearing(targetStar.angle)}`;
+      hudTargetStar.textContent = courseText;
     }
     hudPressureBar.style.width = `${Math.round(state.pressure)}%`;
     const pct = (state.starsAligned / state.starsTotal) * 100;
@@ -685,7 +707,36 @@
         ctx.textAlign = "center";
         ctx.fillText(`${star.name} (${star.deg}°)`, sx, sy + 16);
         ctx.restore();
+
+        // Sight-line for identified stars
+        if (star.identified) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(110, 231, 183, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+          ctx.restore();
+        }
       });
+
+      // Triangulated navigation heading vector (when 2+ stars are aligned)
+      if (state.triangulatedAngle !== null) {
+        const vx = Math.sin(state.triangulatedAngle) * (radius * 1.45);
+        const vy = -Math.cos(state.triangulatedAngle) * (radius * 1.45);
+        ctx.save();
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = "#34d399";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(vx, vy);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     ctx.restore();
