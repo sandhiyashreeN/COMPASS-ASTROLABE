@@ -15,6 +15,8 @@
     keys: { left: false, right: false, shift: false },
     needleAngle: 0,
     targetAngle: 0,
+    needleVelocity: 0,
+    needleAligned: false,
     isPlaying: false,
     oceanMotion: true,
     lanternGlow: true,
@@ -128,10 +130,22 @@
       state.targetAngle = normalizeAngle(Math.sin(state.time * 0.9) * 0.08);
     }
 
-    // Frame-rate independent smooth interpolation along shortest arc
+    // Realistic angular physics: spring torque + rotational friction (damping)
     const diff = shortestAngleDiff(state.needleAngle, state.targetAngle);
-    const smoothing = 1 - Math.exp(-10 * dt);
-    state.needleAngle = normalizeAngle(state.needleAngle + diff * smoothing);
+    const springStiffness = 28;
+    const friction = 6.5;
+    state.needleVelocity += diff * springStiffness * dt;
+    state.needleVelocity *= Math.exp(-friction * dt);
+    state.needleAngle = normalizeAngle(state.needleAngle + state.needleVelocity * dt);
+
+    // Alignment detection between needle and active ring's target star
+    const activeRing = state.rings[state.activeRing];
+    if (state.isPlaying && activeRing) {
+      const needleDiff = Math.abs(shortestAngleDiff(state.needleAngle, activeRing.targetAngle));
+      state.needleAligned = needleDiff < 0.07 && Math.abs(state.needleVelocity) < 0.4;
+    } else {
+      state.needleAligned = false;
+    }
 
     if (state.isPlaying) {
       state.timerSeconds = Math.max(0, state.timerSeconds - dt);
@@ -570,12 +584,12 @@
     ctx.save();
     ctx.rotate(state.needleAngle);
 
-    // Needle shadow
-    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
-    ctx.shadowBlur = 8;
+    // Needle shadow (glows emerald-gold when aligned with active target)
+    ctx.shadowColor = state.needleAligned ? "#6ee7b7" : "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = state.needleAligned ? 16 : 8;
 
-    // North / Azimuth tip (crimson with gold edge)
-    ctx.fillStyle = "#d94b3d";
+    // North / Azimuth tip (crimson, or emerald when aligned)
+    ctx.fillStyle = state.needleAligned ? "#34d399" : "#d94b3d";
     ctx.strokeStyle = "#f2d27c";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
