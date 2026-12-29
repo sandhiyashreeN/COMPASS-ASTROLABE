@@ -11,6 +11,8 @@
     mouseX: 0,
     mouseY: 0,
     hasMouse: false,
+    isDragging: false,
+    keys: { left: false, right: false },
     needleAngle: -Math.PI / 2,
     isPlaying: false,
     oceanMotion: true,
@@ -39,22 +41,41 @@
     state.hasMouse = true;
   }
 
+  function onPointerDown(e) {
+    if (e.target !== canvas) return;
+    state.isDragging = true;
+    state.mouseX = e.clientX;
+    state.mouseY = e.clientY;
+    state.hasMouse = true;
+  }
+
+  function onPointerUp() {
+    state.isDragging = false;
+  }
+
   function update(dt) {
     state.time += dt;
 
-    // Subtle compass needle tracking toward pointer or gentle magnetic drift
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
-    let targetAngle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.08;
 
-    if (state.hasMouse) {
-      targetAngle = Math.atan2(state.mouseY - cy, state.mouseX - cx);
+    if (state.keys.left) {
+      state.needleAngle -= dt * 1.8;
+    } else if (state.keys.right) {
+      state.needleAngle += dt * 1.8;
+    } else if (state.hasMouse && (state.isDragging || state.isPlaying)) {
+      const targetAngle = Math.atan2(state.mouseY - cy, state.mouseX - cx);
+      let diff = targetAngle - state.needleAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      state.needleAngle += diff * Math.min(1, dt * 8);
+    } else {
+      const driftAngle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.08;
+      let diff = driftAngle - state.needleAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      state.needleAngle += diff * Math.min(1, dt * 3);
     }
-
-    let diff = targetAngle - state.needleAngle;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    state.needleAngle += diff * Math.min(1, dt * 4.5);
 
     if (state.isPlaying) {
       state.timerSeconds = Math.max(0, state.timerSeconds - dt);
@@ -345,15 +366,22 @@
     ctx.translate(cx, cy);
 
     // Drop shadow
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 20;
-    ctx.shadowOffsetY = 8;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
 
-    // Outer brass bezel
+    // Top suspension ring (throne)
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = Math.max(3, radius * 0.04);
+    ctx.beginPath();
+    ctx.arc(0, -radius * 1.08, radius * 0.1, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Outer brass bezel (mater)
     const brassGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
-    brassGrad.addColorStop(0, "#f0cf7b");
+    brassGrad.addColorStop(0, "#f2d27c");
     brassGrad.addColorStop(0.5, "#b8892d");
-    brassGrad.addColorStop(1, "#7a5414");
+    brassGrad.addColorStop(1, "#704d10");
 
     ctx.fillStyle = brassGrad;
     ctx.beginPath();
@@ -362,78 +390,117 @@
 
     ctx.shadowColor = "transparent";
 
-    // Inner dark ocean dial face
-    const faceGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, radius * 0.86);
-    faceGrad.addColorStop(0, "#102847");
-    faceGrad.addColorStop(1, "#071324");
+    // Inner dark celestial dial face
+    const faceRadius = radius * 0.86;
+    const faceGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, faceRadius);
+    faceGrad.addColorStop(0, "#102a4c");
+    faceGrad.addColorStop(0.7, "#091930");
+    faceGrad.addColorStop(1, "#050e1c");
     ctx.fillStyle = faceGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.86, 0, Math.PI * 2);
+    ctx.arc(0, 0, faceRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Degree tick marks
-    for (let i = 0; i < 36; i++) {
-      const a = (i * Math.PI) / 18;
-      const isMajor = i % 3 === 0;
-      const r1 = radius * (isMajor ? 0.72 : 0.78);
-      const r2 = radius * 0.84;
-      ctx.strokeStyle = isMajor ? "#e7c66c" : "rgba(231, 198, 108, 0.45)";
-      ctx.lineWidth = isMajor ? 1.8 : 1;
+    // Circular altitude rings (almucantars)
+    const altitudeFractions = [0.22, 0.4, 0.58, 0.74];
+    altitudeFractions.forEach((frac, idx) => {
+      ctx.save();
+      ctx.strokeStyle = idx % 2 === 0 ? "rgba(231, 198, 108, 0.3)" : "rgba(120, 175, 230, 0.22)";
+      ctx.lineWidth = 1;
+      if (idx % 2 === 1) ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, faceRadius * frac, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Meridian & horizon crosshairs
+    ctx.strokeStyle = "rgba(231, 198, 108, 0.22)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -faceRadius);
+    ctx.lineTo(0, faceRadius);
+    ctx.moveTo(-faceRadius, 0);
+    ctx.lineTo(faceRadius, 0);
+    ctx.stroke();
+
+    // 360-degree markings (every 5°)
+    for (let deg = 0; deg < 360; deg += 5) {
+      const a = ((deg - 90) * Math.PI) / 180;
+      const isMajor = deg % 30 === 0;
+      const isMid = deg % 15 === 0;
+      const r1 = radius * (isMajor ? 0.87 : isMid ? 0.9 : 0.93);
+      const r2 = radius * 0.97;
+
+      ctx.strokeStyle = isMajor ? "#1c1204" : "rgba(28, 18, 4, 0.65)";
+      ctx.lineWidth = isMajor ? 2 : 1;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
       ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
       ctx.stroke();
+
+      // Degree labels every 30°
+      if (isMajor) {
+        const labelR = faceRadius * 0.88;
+        ctx.fillStyle = "rgba(244, 220, 160, 0.82)";
+        ctx.font = `600 ${Math.max(8, Math.round(radius * 0.085))}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${deg}°`, Math.cos(a) * labelR, Math.sin(a) * labelR);
+      }
     }
 
     // Cardinal letters
-    ctx.fillStyle = "#f4dca0";
-    ctx.font = `700 ${Math.max(11, Math.round(radius * 0.14))}px Georgia, serif`;
+    ctx.fillStyle = "#f6e3a8";
+    ctx.font = `700 ${Math.max(11, Math.round(radius * 0.13))}px Georgia, serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const labelR = radius * 0.58;
-    ctx.fillText("N", 0, -labelR);
-    ctx.fillText("S", 0, labelR);
-    ctx.fillText("E", labelR, 0);
-    ctx.fillText("W", -labelR, 0);
+    const cardR = faceRadius * 0.66;
+    ctx.fillText("N", 0, -cardR);
+    ctx.fillText("S", 0, cardR);
+    ctx.fillText("E", cardR, 0);
+    ctx.fillText("W", -cardR, 0);
 
-    // Rotating astrolabe inner ring
-    ctx.save();
-    ctx.rotate(state.time * 0.18);
-    ctx.strokeStyle = "rgba(231, 198, 108, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Magnetic needle
+    // Central Azimuth Needle (Alidade)
     ctx.save();
     ctx.rotate(state.needleAngle + Math.PI / 2);
 
-    // North tip (crimson)
+    // Needle shadow
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 8;
+
+    // North / Azimuth tip (crimson with gold edge)
     ctx.fillStyle = "#d94b3d";
+    ctx.strokeStyle = "#f2d27c";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(0, -radius * 0.64);
-    ctx.lineTo(radius * 0.08, 0);
-    ctx.lineTo(-radius * 0.08, 0);
+    ctx.moveTo(0, -faceRadius * 0.82);
+    ctx.lineTo(radius * 0.07, 0);
+    ctx.lineTo(-radius * 0.07, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    // South tip (silver/ivory)
+    // South counter-pointer (ivory/silver)
     ctx.fillStyle = "#cfd8e3";
     ctx.beginPath();
-    ctx.moveTo(0, radius * 0.64);
-    ctx.lineTo(radius * 0.08, 0);
-    ctx.lineTo(-radius * 0.08, 0);
+    ctx.moveTo(0, faceRadius * 0.72);
+    ctx.lineTo(radius * 0.06, 0);
+    ctx.lineTo(-radius * 0.06, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
     ctx.restore();
 
-    // Center brass pin
+    // Center brass boss / pin
     ctx.fillStyle = "#f2d27a";
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.07, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 0.075, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = "#5c3d0c";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
     ctx.restore();
   }
@@ -592,10 +659,19 @@
     if (e.key === "Escape" && state.isPlaying) {
       pauseGame();
     }
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") state.keys.left = true;
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = true;
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") state.keys.left = false;
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = false;
   });
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointerup", onPointerUp);
   resizeCanvas();
   requestAnimationFrame(gameLoop);
 })();
