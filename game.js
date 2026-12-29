@@ -15,6 +15,11 @@
     isPlaying: false,
     oceanMotion: true,
     lanternGlow: true,
+    level: 1,
+    timerSeconds: 120,
+    pressure: 65,
+    starsAligned: 0,
+    starsTotal: 3,
   };
 
   function resizeCanvas() {
@@ -50,6 +55,32 @@
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     state.needleAngle += diff * Math.min(1, dt * 4.5);
+
+    if (state.isPlaying) {
+      state.timerSeconds = Math.max(0, state.timerSeconds - dt);
+      state.pressure = 62 + Math.sin(state.time * 0.6) * 14;
+      updateHud();
+    }
+  }
+
+  function formatBearing(angleRad) {
+    let deg = Math.round(((angleRad + Math.PI / 2) * 180) / Math.PI) % 360;
+    if (deg < 0) deg += 360;
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    const dir = dirs[Math.round(deg / 45) % 8];
+    return `${String(deg).padStart(3, "0")}° ${dir}`;
+  }
+
+  function updateHud() {
+    const mins = Math.floor(state.timerSeconds / 60);
+    const secs = Math.floor(state.timerSeconds % 60);
+    hudLevel.textContent = state.level;
+    hudTimer.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    hudBearing.textContent = formatBearing(state.needleAngle);
+    hudPressureBar.style.width = `${Math.round(state.pressure)}%`;
+    const pct = (state.starsAligned / state.starsTotal) * 100;
+    hudProgressBar.style.width = `${pct}%`;
+    hudProgressText.textContent = `${state.starsAligned} / ${state.starsTotal}`;
   }
 
   function drawOceanBackground(w, h, t) {
@@ -491,6 +522,19 @@
   const instructionsModal = document.getElementById("instructionsModal");
   const settingsModal = document.getElementById("settingsModal");
   const exitModal = document.getElementById("exitModal");
+  const gameHud = document.getElementById("gameHud");
+  const hudLevel = document.getElementById("hudLevel");
+  const hudTimer = document.getElementById("hudTimer");
+  const hudBearing = document.getElementById("hudBearing");
+  const hudPressureBar = document.getElementById("hudPressureBar");
+  const hudProgressBar = document.getElementById("hudProgressBar");
+  const hudProgressText = document.getElementById("hudProgressText");
+
+  function pauseGame() {
+    state.isPlaying = false;
+    gameHud.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  }
 
   document.getElementById("btnPlay").addEventListener("click", () => {
     mainMenu.classList.add("hidden");
@@ -500,7 +544,11 @@
   document.getElementById("btnBeginVoyage").addEventListener("click", () => {
     storyIntroModal.classList.add("hidden");
     state.isPlaying = true;
+    gameHud.classList.remove("hidden");
+    updateHud();
   });
+
+  document.getElementById("btnPause").addEventListener("click", pauseGame);
 
   document.getElementById("btnInstructions").addEventListener("click", () => {
     mainMenu.classList.add("hidden");
@@ -542,8 +590,7 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.isPlaying) {
-      state.isPlaying = false;
-      mainMenu.classList.remove("hidden");
+      pauseGame();
     }
   });
 
