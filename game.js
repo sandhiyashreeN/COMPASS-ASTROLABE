@@ -84,9 +84,13 @@
 
   function initStars() {
     const count = 5;
+    const tutorialDegs = [0, 90, 180, 270, 45];
     state.stars = [];
     for (let i = 0; i < count; i++) {
-      const deg = Math.floor((i * (360 / count) + 15 + Math.random() * 35) % 360);
+      const deg =
+        state.level === 1
+          ? tutorialDegs[i]
+          : Math.floor((i * (360 / count) + 15 + Math.random() * 35) % 360);
       const angle = (deg * Math.PI) / 180;
       state.stars.push({
         name: STAR_NAMES[i % STAR_NAMES.length],
@@ -116,10 +120,14 @@
 
   function initRings() {
     const fracs = [0.74, 0.56, 0.38];
+    const tutorialAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.5];
     state.rings = fracs.map((frac, idx) => ({
       frac,
       angle: normalizeAngle((idx * 1.3 + 0.5) % (Math.PI * 2)),
-      targetAngle: normalizeAngle(Math.random() * Math.PI * 2),
+      targetAngle:
+        state.level === 1
+          ? tutorialAngles[idx]
+          : normalizeAngle(Math.random() * Math.PI * 2),
       aligned: false,
     }));
     state.activeRing = 0;
@@ -286,10 +294,11 @@
         return;
       }
 
-      // Check ring alignments (within ~5 degrees)
+      // Check ring alignments (wider ±8° tolerance in Level 1 tutorial, ±5° in higher levels)
+      const tolerance = state.level === 1 ? 0.14 : 0.09;
       let alignedCount = 0;
       state.rings.forEach((ring) => {
-        if (!ring.aligned && Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle)) < 0.09) {
+        if (!ring.aligned && Math.abs(shortestAngleDiff(ring.angle, ring.targetAngle)) < tolerance) {
           ring.angle = ring.targetAngle;
           ring.aligned = true;
           showFeedback("Ring Aligned!", true);
@@ -1017,6 +1026,24 @@
       ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
       ctx.shadowBlur = 8;
       ctx.fillText(state.feedback.text, width * 0.5, height * 0.5 - compassRadius * 1.48);
+      ctx.restore();
+    }
+
+    // Level 1 Beginner Tutorial Guide
+    if (state.isPlaying && state.level === 1) {
+      const tip =
+        state.starsAligned === 0
+          ? "Tutorial: Drag or press A/D (←/→) to align the gold notch with the glowing cyan star."
+          : "Great! Click the highlighted yellow star around the dial to lock its bearing.";
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 18, 36, 0.78)";
+      roundRect(ctx, width * 0.5 - 260, 78, 520, 30, 8);
+      ctx.fill();
+      ctx.fillStyle = "#f4e8c1";
+      ctx.font = "500 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tip, width * 0.5, 93);
       ctx.restore();
     }
 
