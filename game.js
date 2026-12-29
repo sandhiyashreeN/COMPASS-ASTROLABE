@@ -6,8 +6,12 @@
     width: 0,
     height: 0,
     dpr: 1,
-    angle: 0,
+    time: 0,
     lastTime: 0,
+    mouseX: 0,
+    mouseY: 0,
+    hasMouse: false,
+    needleAngle: -Math.PI / 2,
   };
 
   function resizeCanvas() {
@@ -21,53 +25,446 @@
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   }
 
-  function update(dt) {
-    state.angle += dt * 0.4;
+  function onPointerMove(e) {
+    state.mouseX = e.clientX;
+    state.mouseY = e.clientY;
+    state.hasMouse = true;
   }
 
-  function render() {
-    const { width, height, angle } = state;
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = Math.min(width, height) * 0.22;
+  function update(dt) {
+    state.time += dt;
 
-    // Background
-    ctx.fillStyle = "#0b1021";
-    ctx.fillRect(0, 0, width, height);
+    // Subtle compass needle tracking toward pointer or gentle magnetic drift
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+    let targetAngle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.08;
 
-    // Outer astrolabe ring
+    if (state.hasMouse) {
+      targetAngle = Math.atan2(state.mouseY - cy, state.mouseX - cx);
+    }
+
+    let diff = targetAngle - state.needleAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    state.needleAngle += diff * Math.min(1, dt * 4.5);
+  }
+
+  function drawOceanBackground(w, h, t) {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#040b18");
+    grad.addColorStop(0.5, "#071830");
+    grad.addColorStop(1, "#030a16");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle animated ocean swells
     ctx.save();
-    ctx.translate(cx, cy);
+    for (let i = 0; i < 6; i++) {
+      const yBase = (h / 6) * i + 30;
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(56, 130, 196, ${0.05 + (i % 2) * 0.03})`;
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x <= w; x += 24) {
+        const y =
+          yBase +
+          Math.sin(x * 0.008 + t * 0.7 + i * 1.1) * 10 +
+          Math.cos(x * 0.015 - t * 0.4 + i) * 5;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
-    ctx.strokeStyle = "#d4af37";
+  function drawCartographersDesk(w, h) {
+    const padX = Math.max(24, w * 0.06);
+    const padY = Math.max(24, h * 0.06);
+    const deskX = padX;
+    const deskY = padY;
+    const deskW = w - padX * 2;
+    const deskH = h - padY * 2;
+    const radius = 14;
+
+    // Desk drop shadow over ocean
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+    ctx.shadowBlur = 35;
+    ctx.shadowOffsetY = 14;
+
+    // Aged mahogany wood gradient
+    const woodGrad = ctx.createLinearGradient(deskX, deskY, deskX + deskW, deskY + deskH);
+    woodGrad.addColorStop(0, "#3b2314");
+    woodGrad.addColorStop(0.5, "#4a2c18");
+    woodGrad.addColorStop(1, "#2c190d");
+
+    ctx.fillStyle = woodGrad;
+    roundRect(ctx, deskX, deskY, deskW, deskH, radius);
+    ctx.fill();
+    ctx.restore();
+
+    // Subtle wood grain planks
+    ctx.save();
+    roundRect(ctx, deskX, deskY, deskW, deskH, radius);
+    ctx.clip();
+
+    const plankCount = 8;
+    const plankH = deskH / plankCount;
+    for (let i = 1; i < plankCount; i++) {
+      const py = deskY + i * plankH;
+      ctx.strokeStyle = "rgba(18, 8, 3, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(deskX, py);
+      ctx.lineTo(deskX + deskW, py);
+      ctx.stroke();
+    }
+
+    // Warm lantern ambient glow from top-left
+    const lanternFlicker = 0.92 + Math.sin(state.time * 5.2) * 0.04;
+    const glow = ctx.createRadialGradient(
+      deskX + deskW * 0.14,
+      deskY + deskH * 0.16,
+      10,
+      deskX + deskW * 0.14,
+      deskY + deskH * 0.16,
+      Math.max(deskW, deskH) * 0.75
+    );
+    glow.addColorStop(0, `rgba(255, 196, 100, ${0.18 * lanternFlicker})`);
+    glow.addColorStop(0.5, `rgba(255, 160, 60, ${0.06 * lanternFlicker})`);
+    glow.addColorStop(1, "rgba(0, 0, 0, 0.25)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(deskX, deskY, deskW, deskH);
+    ctx.restore();
+
+    // Brass desk border trim
+    ctx.strokeStyle = "rgba(196, 154, 69, 0.45)";
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    roundRect(ctx, deskX + 4, deskY + 4, deskW - 8, deskH - 8, radius - 3);
     ctx.stroke();
 
-    // Inner rotating ring
-    ctx.rotate(angle);
-    ctx.strokeStyle = "rgba(212, 175, 55, 0.5)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
-    ctx.stroke();
+    return { deskX, deskY, deskW, deskH };
+  }
 
-    // Compass needle
-    ctx.beginPath();
-    ctx.moveTo(0, -radius * 0.85);
-    ctx.lineTo(0, radius * 0.85);
-    ctx.moveTo(-radius * 0.85, 0);
-    ctx.lineTo(radius * 0.85, 0);
-    ctx.stroke();
+  function drawSeaChart(desk) {
+    const chartW = Math.min(desk.deskW * 0.76, 860);
+    const chartH = Math.min(desk.deskH * 0.78, 560);
+    const chartX = desk.deskX + (desk.deskW - chartW) * 0.48;
+    const chartY = desk.deskY + (desk.deskH - chartH) * 0.5;
+
+    // Parchment shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 6;
+
+    const parchmentGrad = ctx.createLinearGradient(chartX, chartY, chartX + chartW, chartY + chartH);
+    parchmentGrad.addColorStop(0, "#e9d8b4");
+    parchmentGrad.addColorStop(0.5, "#dfc89a");
+    parchmentGrad.addColorStop(1, "#cdb17d");
+
+    ctx.fillStyle = parchmentGrad;
+    roundRect(ctx, chartX, chartY, chartW, chartH, 6);
+    ctx.fill();
+    ctx.restore();
+
+    // Clip inside chart for grid, rhumb lines, coastlines, and compass rose
+    ctx.save();
+    roundRect(ctx, chartX, chartY, chartW, chartH, 6);
+    ctx.clip();
+
+    // Aged edge vignette
+    const edgeGrad = ctx.createRadialGradient(
+      chartX + chartW / 2,
+      chartY + chartH / 2,
+      Math.min(chartW, chartH) * 0.3,
+      chartX + chartW / 2,
+      chartY + chartH / 2,
+      Math.max(chartW, chartH) * 0.75
+    );
+    edgeGrad.addColorStop(0, "rgba(255, 248, 230, 0.08)");
+    edgeGrad.addColorStop(1, "rgba(95, 62, 24, 0.28)");
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(chartX, chartY, chartW, chartH);
+
+    // Latitude / Longitude grid
+    ctx.strokeStyle = "rgba(92, 64, 36, 0.18)";
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let x = chartX + step; x < chartX + chartW; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, chartY);
+      ctx.lineTo(x, chartY + chartH);
+      ctx.stroke();
+    }
+    for (let y = chartY + step; y < chartY + chartH; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(chartX, y);
+      ctx.lineTo(chartX + chartW, y);
+      ctx.stroke();
+    }
+
+    // Rhumb lines radiating from chart rose
+    const roseX = chartX + chartW * 0.24;
+    const roseY = chartY + chartH * 0.34;
+    ctx.strokeStyle = "rgba(110, 72, 34, 0.16)";
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      ctx.beginPath();
+      ctx.moveTo(roseX, roseY);
+      ctx.lineTo(roseX + Math.cos(a) * chartW, roseY + Math.sin(a) * chartW);
+      ctx.stroke();
+    }
+
+    // Stylized hand-drawn islands / coastlines
+    drawIsland(chartX + chartW * 0.16, chartY + chartH * 0.72, 54, 0.4);
+    drawIsland(chartX + chartW * 0.78, chartY + chartH * 0.26, 68, -0.3);
+    drawIsland(chartX + chartW * 0.72, chartY + chartH * 0.76, 42, 1.1);
+
+    // Chart border frame
+    ctx.strokeStyle = "rgba(84, 52, 24, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(chartX + 10, chartY + 10, chartW - 20, chartH - 20);
+
+    // Small ornate compass rose on the chart
+    drawChartCompassRose(roseX, roseY, 28);
 
     ctx.restore();
 
-    // Title
-    ctx.fillStyle = "#f4e8c1";
-    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+    // Rolled parchment scroll edge on the right
+    const scrollW = 16;
+    const scrollGrad = ctx.createLinearGradient(
+      chartX + chartW - scrollW,
+      0,
+      chartX + chartW,
+      0
+    );
+    scrollGrad.addColorStop(0, "#b8965d");
+    scrollGrad.addColorStop(0.5, "#ead7ae");
+    scrollGrad.addColorStop(1, "#8c6d3b");
+    ctx.fillStyle = scrollGrad;
+    roundRect(ctx, chartX + chartW - scrollW * 0.5, chartY - 4, scrollW, chartH + 8, 8);
+    ctx.fill();
+
+    return { chartX, chartY, chartW, chartH };
+  }
+
+  function drawIsland(cx, cy, r, rot) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    const points = 14;
+    for (let i = 0; i <= points; i++) {
+      const a = (i / points) * Math.PI * 2;
+      const wobble = 0.75 + Math.sin(i * 2.7) * 0.22 + Math.cos(i * 4.1) * 0.12;
+      const px = Math.cos(a) * r * wobble;
+      const py = Math.sin(a) * r * 0.68 * wobble;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "rgba(164, 130, 82, 0.32)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(86, 56, 28, 0.6)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawChartCompassRose(cx, cy, r) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = "rgba(88, 52, 22, 0.65)";
+    ctx.fillStyle = "rgba(88, 52, 22, 0.55)";
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.18, -r * 0.18);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(-r * 0.18, -r * 0.18);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawCompassAstrolabe(cx, cy, radius) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Drop shadow
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 8;
+
+    // Outer brass bezel
+    const brassGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+    brassGrad.addColorStop(0, "#f0cf7b");
+    brassGrad.addColorStop(0.5, "#b8892d");
+    brassGrad.addColorStop(1, "#7a5414");
+
+    ctx.fillStyle = brassGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = "transparent";
+
+    // Inner dark ocean dial face
+    const faceGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, radius * 0.86);
+    faceGrad.addColorStop(0, "#102847");
+    faceGrad.addColorStop(1, "#071324");
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.86, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Degree tick marks
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI) / 18;
+      const isMajor = i % 3 === 0;
+      const r1 = radius * (isMajor ? 0.72 : 0.78);
+      const r2 = radius * 0.84;
+      ctx.strokeStyle = isMajor ? "#e7c66c" : "rgba(231, 198, 108, 0.45)";
+      ctx.lineWidth = isMajor ? 1.8 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // Cardinal letters
+    ctx.fillStyle = "#f4dca0";
+    ctx.font = `700 ${Math.max(11, Math.round(radius * 0.14))}px Georgia, serif`;
     ctx.textAlign = "center";
-    ctx.fillText("COMPASS ASTROLABE", cx, cy + radius + 42);
+    ctx.textBaseline = "middle";
+    const labelR = radius * 0.58;
+    ctx.fillText("N", 0, -labelR);
+    ctx.fillText("S", 0, labelR);
+    ctx.fillText("E", labelR, 0);
+    ctx.fillText("W", -labelR, 0);
+
+    // Rotating astrolabe inner ring
+    ctx.save();
+    ctx.rotate(state.time * 0.18);
+    ctx.strokeStyle = "rgba(231, 198, 108, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Magnetic needle
+    ctx.save();
+    ctx.rotate(state.needleAngle + Math.PI / 2);
+
+    // North tip (crimson)
+    ctx.fillStyle = "#d94b3d";
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.64);
+    ctx.lineTo(radius * 0.08, 0);
+    ctx.lineTo(-radius * 0.08, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // South tip (silver/ivory)
+    ctx.fillStyle = "#cfd8e3";
+    ctx.beginPath();
+    ctx.moveTo(0, radius * 0.64);
+    ctx.lineTo(radius * 0.08, 0);
+    ctx.lineTo(-radius * 0.08, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Center brass pin
+    ctx.fillStyle = "#f2d27a";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawNavigationEquipment(desk, chart) {
+    // 1. Brass Dividers (Calipers) on bottom-left of chart
+    ctx.save();
+    ctx.translate(chart.chartX + chart.chartW * 0.18, chart.chartY + chart.chartH * 0.78);
+    ctx.rotate(-0.45);
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = "#c89b3c";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-18, 64);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(18, 64);
+    ctx.stroke();
+    ctx.fillStyle = "#e6c367";
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Brass & Leather Spyglass on right side of desk
+    const spyX = desk.deskX + desk.deskW * 0.87;
+    const spyY = desk.deskY + desk.deskH * 0.68;
+    ctx.save();
+    ctx.translate(spyX, spyY);
+    ctx.rotate(0.28);
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 12;
+
+    // Leather barrel
+    ctx.fillStyle = "#4d2714";
+    roundRect(ctx, -12, -55, 24, 90, 4);
+    ctx.fill();
+
+    // Brass rings & eyepiece
+    ctx.fillStyle = "#cfa042";
+    roundRect(ctx, -14, -60, 28, 12, 3);
+    ctx.fill();
+    roundRect(ctx, -10, 35, 20, 24, 3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function roundRect(context, x, y, w, h, r) {
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + w, y, x + w, y + h, r);
+    context.arcTo(x + w, y + h, x, y + h, r);
+    context.arcTo(x, y + h, x, y, r);
+    context.arcTo(x, y, x + w, y, r);
+    context.closePath();
+  }
+
+  function render() {
+    const { width, height, time } = state;
+
+    drawOceanBackground(width, height, time);
+    const desk = drawCartographersDesk(width, height);
+    const chart = drawSeaChart(desk);
+    drawNavigationEquipment(desk, chart);
+
+    const compassRadius = Math.min(width, height) * 0.14;
+    drawCompassAstrolabe(width * 0.5, height * 0.5, compassRadius);
   }
 
   function gameLoop(timestamp) {
@@ -82,6 +479,7 @@
   }
 
   window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("pointermove", onPointerMove);
   resizeCanvas();
   requestAnimationFrame(gameLoop);
 })();
