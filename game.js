@@ -27,7 +27,27 @@
     starsTotal: 3,
     activeRing: 0,
     rings: [],
+    stars: [],
+    targetStarIndex: 0,
   };
+
+  const STAR_NAMES = ["Polaris", "Sirius", "Vega", "Rigel", "Altair", "Aldebaran"];
+
+  function initStars() {
+    const count = 5;
+    state.stars = [];
+    for (let i = 0; i < count; i++) {
+      const deg = Math.floor((i * (360 / count) + 15 + Math.random() * 35) % 360);
+      const angle = (deg * Math.PI) / 180;
+      state.stars.push({
+        name: STAR_NAMES[i % STAR_NAMES.length],
+        deg,
+        angle,
+        identified: false,
+      });
+    }
+    state.targetStarIndex = 0;
+  }
 
   function initRings() {
     const fracs = [0.74, 0.56, 0.38];
@@ -70,6 +90,19 @@
       const cy = state.height * 0.5;
       const astrolabeR = Math.min(state.width, state.height) * 0.14 * 0.86;
       const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+
+      // Check if player clicked on the target star to identify it
+      const starOrbitR = Math.min(state.width, state.height) * 0.14 * 1.24;
+      const targetStar = state.stars[state.targetStarIndex];
+      if (targetStar && !targetStar.identified) {
+        const sx = cx + Math.sin(targetStar.angle) * starOrbitR;
+        const sy = cy - Math.cos(targetStar.angle) * starOrbitR;
+        if (Math.hypot(e.clientX - sx, e.clientY - sy) < 22) {
+          targetStar.identified = true;
+          const nextIdx = state.stars.findIndex((s) => !s.identified);
+          if (nextIdx !== -1) state.targetStarIndex = nextIdx;
+        }
+      }
 
       // Select closest ring if clicked inside astrolabe
       if (dist <= astrolabeR) {
@@ -185,6 +218,10 @@
     hudLevel.textContent = state.level;
     hudTimer.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     hudBearing.textContent = formatBearing(state.needleAngle);
+    const targetStar = state.stars[state.targetStarIndex];
+    if (targetStar) {
+      hudTargetStar.textContent = `${targetStar.name} · ${formatBearing(targetStar.angle)}`;
+    }
     hudPressureBar.style.width = `${Math.round(state.pressure)}%`;
     const pct = (state.starsAligned / state.starsTotal) * 100;
     hudProgressBar.style.width = `${pct}%`;
@@ -621,6 +658,36 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    // Celestial stars around the outer perimeter
+    if (state.isPlaying) {
+      const starOrbitR = radius * 1.24;
+      state.stars.forEach((star, idx) => {
+        const sx = Math.sin(star.angle) * starOrbitR;
+        const sy = -Math.cos(star.angle) * starOrbitR;
+        const isTarget = idx === state.targetStarIndex;
+        const twinkle = 0.8 + Math.sin(state.time * 3 + idx) * 0.2;
+
+        ctx.save();
+        ctx.fillStyle = star.identified
+          ? "#6ee7b7"
+          : isTarget
+          ? "#fef08a"
+          : "rgba(226, 232, 240, 0.85)";
+        ctx.shadowColor = isTarget ? "#fde047" : "#93c5fd";
+        ctx.shadowBlur = (isTarget ? 14 : 6) * twinkle;
+        ctx.beginPath();
+        ctx.arc(sx, sy, isTarget ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowColor = "transparent";
+        ctx.fillStyle = isTarget ? "#fef08a" : "rgba(203, 213, 225, 0.75)";
+        ctx.font = `${isTarget ? "700" : "500"} 11px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(`${star.name} (${star.deg}°)`, sx, sy + 16);
+        ctx.restore();
+      });
+    }
+
     ctx.restore();
   }
 
@@ -712,6 +779,7 @@
   const hudLevel = document.getElementById("hudLevel");
   const hudTimer = document.getElementById("hudTimer");
   const hudBearing = document.getElementById("hudBearing");
+  const hudTargetStar = document.getElementById("hudTargetStar");
   const hudPressureBar = document.getElementById("hudPressureBar");
   const hudProgressBar = document.getElementById("hudProgressBar");
   const hudProgressText = document.getElementById("hudProgressText");
@@ -801,6 +869,7 @@
   window.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointerup", onPointerUp);
   initRings();
+  initStars();
   resizeCanvas();
   requestAnimationFrame(gameLoop);
 })();
