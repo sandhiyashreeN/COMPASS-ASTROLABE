@@ -12,8 +12,9 @@
     mouseY: 0,
     hasMouse: false,
     isDragging: false,
-    keys: { left: false, right: false },
-    needleAngle: -Math.PI / 2,
+    keys: { left: false, right: false, shift: false },
+    needleAngle: 0,
+    targetAngle: 0,
     isPlaying: false,
     oceanMotion: true,
     lanternGlow: true,
@@ -53,29 +54,37 @@
     state.isDragging = false;
   }
 
+  function normalizeAngle(angle) {
+    const twoPi = Math.PI * 2;
+    return ((angle % twoPi) + twoPi) % twoPi;
+  }
+
+  function shortestAngleDiff(from, to) {
+    return ((to - from + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  }
+
   function update(dt) {
     state.time += dt;
 
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
+    const keySpeed = state.keys.shift ? 0.65 : 2.2;
 
     if (state.keys.left) {
-      state.needleAngle -= dt * 1.8;
+      state.targetAngle = normalizeAngle(state.targetAngle - keySpeed * dt);
     } else if (state.keys.right) {
-      state.needleAngle += dt * 1.8;
+      state.targetAngle = normalizeAngle(state.targetAngle + keySpeed * dt);
     } else if (state.hasMouse && (state.isDragging || state.isPlaying)) {
-      const targetAngle = Math.atan2(state.mouseY - cy, state.mouseX - cx);
-      let diff = targetAngle - state.needleAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      state.needleAngle += diff * Math.min(1, dt * 8);
-    } else {
-      const driftAngle = -Math.PI / 2 + Math.sin(state.time * 0.9) * 0.08;
-      let diff = driftAngle - state.needleAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      state.needleAngle += diff * Math.min(1, dt * 3);
+      // Clockwise azimuth from North (0 rad = up)
+      state.targetAngle = normalizeAngle(Math.atan2(state.mouseX - cx, -(state.mouseY - cy)));
+    } else if (!state.isPlaying) {
+      state.targetAngle = normalizeAngle(Math.sin(state.time * 0.9) * 0.08);
     }
+
+    // Frame-rate independent smooth interpolation along shortest arc
+    const diff = shortestAngleDiff(state.needleAngle, state.targetAngle);
+    const smoothing = 1 - Math.exp(-10 * dt);
+    state.needleAngle = normalizeAngle(state.needleAngle + diff * smoothing);
 
     if (state.isPlaying) {
       state.timerSeconds = Math.max(0, state.timerSeconds - dt);
@@ -85,8 +94,7 @@
   }
 
   function formatBearing(angleRad) {
-    let deg = Math.round(((angleRad + Math.PI / 2) * 180) / Math.PI) % 360;
-    if (deg < 0) deg += 360;
+    const deg = Math.round((normalizeAngle(angleRad) * 180) / Math.PI) % 360;
     const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
     const dir = dirs[Math.round(deg / 45) % 8];
     return `${String(deg).padStart(3, "0")}° ${dir}`;
@@ -463,7 +471,7 @@
 
     // Central Azimuth Needle (Alidade)
     ctx.save();
-    ctx.rotate(state.needleAngle + Math.PI / 2);
+    ctx.rotate(state.needleAngle);
 
     // Needle shadow
     ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
@@ -661,11 +669,13 @@
     }
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") state.keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = true;
+    if (e.key === "Shift") state.keys.shift = true;
   });
 
   window.addEventListener("keyup", (e) => {
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") state.keys.left = false;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = false;
+    if (e.key === "Shift") state.keys.shift = false;
   });
 
   window.addEventListener("resize", resizeCanvas);
