@@ -21,8 +21,8 @@
     oceanMotion: true,
     lanternGlow: true,
     level: 1,
-    timerSeconds: 120,
-    maxTimerSeconds: 120,
+    timerSeconds: 180,
+    maxTimerSeconds: 180,
     pressure: 25,
     pressureNeedle: 25,
     lastActionTime: 0,
@@ -311,11 +311,13 @@
         state.feedback.timer = Math.max(0, state.feedback.timer - dt);
       }
 
-      if (alignedCount === state.starsTotal) {
+      if (alignedCount === state.starsTotal && state.triangulatedAngle !== null) {
+        showFeedback(`Level ${state.level} Complete! Course Charted`, true);
         state.level += 1;
-        state.maxTimerSeconds = Math.max(45, 120 - (state.level - 1) * 10);
+        state.maxTimerSeconds = Math.max(60, 180 - (state.level - 1) * 15);
         state.timerSeconds = state.maxTimerSeconds;
         initRings();
+        initStars();
       }
 
       updateHud();
@@ -1118,8 +1120,8 @@
     gameOverModal.classList.add("hidden");
     state.pressure = 25;
     state.pressureNeedle = 25;
-    state.maxTimerSeconds = 120;
-    state.timerSeconds = 120;
+    state.maxTimerSeconds = 180;
+    state.timerSeconds = 180;
     state.level = 1;
     initRings();
     initStars();
