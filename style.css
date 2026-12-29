@@ -75,6 +75,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-value.warning {
+  color: #f87171;
+  text-shadow: 0 0 10px rgba(248, 113, 113, 0.7);
+}
+
 .hud-subvalue {
   font-size: 0.75rem;
   color: #d5e0ee;

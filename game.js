@@ -396,6 +396,7 @@
     const secs = Math.floor(state.timerSeconds % 60);
     hudLevel.textContent = state.level;
     hudTimer.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    hudTimer.classList.toggle("warning", state.timerSeconds <= 20);
     hudBearing.textContent = formatBearing(state.needleAngle);
     if (state.triangulatedAngle !== null) {
       hudTargetStar.textContent = `Course: ${formatBearing(state.triangulatedAngle)}`;
@@ -456,6 +457,18 @@
     grad.addColorStop(1, botColor);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+
+    // Visual sunrise glow rising at the bottom horizon as deadline approaches
+    if (dawnProgress > 0.55) {
+      const sunAlpha = (dawnProgress - 0.55) / 0.45;
+      const sunY = h * (1.05 - sunAlpha * 0.14);
+      const sunGrad = ctx.createRadialGradient(w * 0.5, sunY, 10, w * 0.5, sunY, w * 0.45);
+      sunGrad.addColorStop(0, `rgba(253, 224, 71, ${0.55 * sunAlpha})`);
+      sunGrad.addColorStop(0.4, `rgba(249, 115, 22, ${0.3 * sunAlpha})`);
+      sunGrad.addColorStop(1, "rgba(249, 115, 22, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Subtle animated ocean swells
     if (state.oceanMotion) {
@@ -1287,7 +1300,7 @@
   btnNextLevel.addEventListener("click", () => {
     levelCompleteModal.classList.add("hidden");
     state.level += 1;
-    state.maxTimerSeconds = Math.max(60, 180 - (state.level - 1) * 15);
+    state.maxTimerSeconds = state.level === 2 ? 90 : Math.max(60, 120 - (state.level - 2) * 15);
     state.timerSeconds = state.maxTimerSeconds;
     state.pressure = 25;
     state.pressureNeedle = 25;
