@@ -1029,21 +1029,40 @@
       ctx.restore();
     }
 
-    // Level 1 Beginner Tutorial Guide
+    // Level 1 Beginner Step-by-Step Tutorial Guide
     if (state.isPlaying && state.level === 1) {
-      const tip =
-        state.starsAligned === 0
-          ? "Tutorial: Drag or press A/D (←/→) to align the gold notch with the glowing cyan star."
-          : "Great! Click the highlighted yellow star around the dial to lock its bearing.";
+      const identifiedCount = state.stars.filter((s) => s.identified).length;
+      let tip =
+        "Step 1/4 — Rotate Needle: Drag with your mouse or press A/D (←/→) to aim the azimuth needle.";
+
+      if (state.pressure >= 65) {
+        tip =
+          "Step 4/4 — Manage Pressure: Rotate steadily! Rapid actions or turning away raises pressure toward the redline.";
+      } else if (state.starsAligned >= 1 && identifiedCount === 0) {
+        tip =
+          "Step 3/4 — Identify Stars: Click the highlighted yellow star matching the Target Star in the HUD.";
+      } else if (state.hasMouse || state.keys.left || state.keys.right) {
+        if (state.starsAligned === 0) {
+          tip =
+            "Step 2/4 — Align Rings: Line up the gold notch with the glowing cyan star (use W/S or 1–3 to switch rings).";
+        } else {
+          tip =
+            "Step 4/4 — Manage Pressure: Keep movements steady so the pressure gauge stays below the critical redline.";
+        }
+      }
+
       ctx.save();
-      ctx.fillStyle = "rgba(8, 18, 36, 0.78)";
-      roundRect(ctx, width * 0.5 - 260, 78, 520, 30, 8);
+      ctx.fillStyle = "rgba(8, 18, 36, 0.84)";
+      roundRect(ctx, width * 0.5 - 300, 78, 600, 32, 8);
       ctx.fill();
+      ctx.strokeStyle = "rgba(212, 175, 55, 0.4)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
       ctx.fillStyle = "#f4e8c1";
-      ctx.font = "500 13px system-ui, sans-serif";
+      ctx.font = "500 12.5px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(tip, width * 0.5, 93);
+      ctx.fillText(tip, width * 0.5, 94);
       ctx.restore();
     }
 
