@@ -34,6 +34,9 @@
     targetStarIndex: 0,
     dualTargets: [],
     triangulatedAngle: null,
+    activeLane: "A",
+    laneAComplete: false,
+    laneBComplete: false,
     feedback: { text: "", color: "#34d399", timer: 0 },
   };
 
@@ -103,6 +106,13 @@
     state.targetStarIndex = 0;
     state.dualTargets = state.level >= 2 ? [0, 3] : [0];
     state.triangulatedAngle = null;
+    state.activeLane = "A";
+    state.laneAComplete = false;
+    state.laneBComplete = false;
+    if (typeof btnSwitchLane !== "undefined") {
+      btnSwitchLane.classList.toggle("hidden", state.level < 2);
+      btnSwitchLane.textContent = "⇄ Lane A";
+    }
   }
 
   function updateTriangulation() {
@@ -179,16 +189,33 @@
         const sx = cx + Math.sin(star.angle) * starOrbitR;
         const sy = cy - Math.cos(star.angle) * starOrbitR;
         if (Math.hypot(e.clientX - sx, e.clientY - sy) < 22) {
-          const isValidTarget = state.dualTargets.includes(idx);
-          if (isValidTarget && !star.identified) {
-            star.identified = true;
-            updateTriangulation();
-            showFeedback(`${star.name} Locked!`, true);
-            const nextIdx = state.dualTargets.find((i) => !state.stars[i].identified);
-            if (nextIdx !== undefined) state.targetStarIndex = nextIdx;
-          } else if (!star.identified) {
-            state.pressure = Math.min(100, state.pressure + 12);
-            showFeedback(`Wrong Star (${star.name})`, false);
+          if (state.level >= 2) {
+            const expectedIdx = state.activeLane === "A" ? state.dualTargets[0] : state.dualTargets[1];
+            if (state.activeLane === "B" && !state.laneAComplete) {
+              state.pressure = Math.min(100, state.pressure + 10);
+              showFeedback("Complete Lane A First!", false);
+            } else if (idx === expectedIdx && !star.identified) {
+              star.identified = true;
+              if (state.activeLane === "A") state.laneAComplete = true;
+              else state.laneBComplete = true;
+              updateTriangulation();
+              showFeedback(`Lane ${state.activeLane}: ${star.name} Locked!`, true);
+            } else if (!star.identified) {
+              state.pressure = Math.min(100, state.pressure + 12);
+              showFeedback(`Wrong Star for Lane ${state.activeLane}`, false);
+            }
+          } else {
+            const isValidTarget = state.dualTargets.includes(idx);
+            if (isValidTarget && !star.identified) {
+              star.identified = true;
+              updateTriangulation();
+              showFeedback(`${star.name} Locked!`, true);
+              const nextIdx = state.dualTargets.find((i) => !state.stars[i].identified);
+              if (nextIdx !== undefined) state.targetStarIndex = nextIdx;
+            } else if (!star.identified) {
+              state.pressure = Math.min(100, state.pressure + 12);
+              showFeedback(`Wrong Star (${star.name})`, false);
+            }
           }
         }
       });
@@ -576,10 +603,15 @@
     // Split sea chart lanes in Level 2+
     if (state.level >= 2) {
       ctx.save();
-      ctx.strokeStyle = "rgba(138, 43, 43, 0.45)";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.setLineDash([8, 6]);
-      // Upper lane
+
+      // Lane A (Upper)
+      ctx.strokeStyle = state.laneAComplete
+        ? "rgba(110, 231, 183, 0.75)"
+        : state.activeLane === "A"
+        ? "rgba(246, 227, 168, 0.85)"
+        : "rgba(138, 43, 43, 0.45)";
       ctx.beginPath();
       ctx.moveTo(chartX + 24, chartY + chartH * 0.28);
       ctx.quadraticCurveTo(
@@ -590,7 +622,12 @@
       );
       ctx.stroke();
 
-      // Lower lane
+      // Lane B (Lower)
+      ctx.strokeStyle = state.laneBComplete
+        ? "rgba(110, 231, 183, 0.75)"
+        : state.activeLane === "B"
+        ? "rgba(246, 227, 168, 0.85)"
+        : "rgba(138, 43, 43, 0.45)";
       ctx.beginPath();
       ctx.moveTo(chartX + 24, chartY + chartH * 0.72);
       ctx.quadraticCurveTo(
@@ -600,6 +637,12 @@
         chartY + chartH * 0.66
       );
       ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(84, 52, 24, 0.85)";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.fillText("LANE A", chartX + 30, chartY + chartH * 0.24);
+      ctx.fillText("LANE B", chartX + 30, chartY + chartH * 0.77);
       ctx.restore();
     }
 
@@ -1229,7 +1272,14 @@
   btnRotateRight.addEventListener("pointerup", () => (state.keys.right = false));
   btnRotateRight.addEventListener("pointerleave", () => (state.keys.right = false));
 
-  document.getElementById("btnNextRing").addEventListener("click", () => {
+  const btnNextRing = document.getElementById("btnNextRing");
+  const btnSwitchLane = document.getElementById("btnSwitchLane");
+
+  btnSwitchLane.addEventListener("click", () => {
+    state.activeLane = state.activeLane === "A" ? "B" : "A";
+    btnSwitchLane.textContent = `⇄ Lane ${state.activeLane}`;
+  });
+  btnNextRing.addEventListener("click", () => {
     if (state.rings.length) {
       state.activeRing = (state.activeRing + 1) % state.rings.length;
     }
