@@ -992,6 +992,7 @@
   function triggerGameOver(title, message) {
     state.isPlaying = false;
     gameHud.classList.add("hidden");
+    controlBar.classList.add("hidden");
     gameOverTitle.textContent = title;
     gameOverText.textContent = message;
     gameOverModal.classList.remove("hidden");
@@ -1008,9 +1009,29 @@
     initStars();
     state.isPlaying = true;
     gameHud.classList.remove("hidden");
+    controlBar.classList.remove("hidden");
     updateHud();
   });
+
+  // Interactive Control Bar Buttons
+  const btnRotateLeft = document.getElementById("btnRotateLeft");
+  const btnRotateRight = document.getElementById("btnRotateRight");
+
+  btnRotateLeft.addEventListener("pointerdown", () => (state.keys.left = true));
+  btnRotateLeft.addEventListener("pointerup", () => (state.keys.left = false));
+  btnRotateLeft.addEventListener("pointerleave", () => (state.keys.left = false));
+
+  btnRotateRight.addEventListener("pointerdown", () => (state.keys.right = true));
+  btnRotateRight.addEventListener("pointerup", () => (state.keys.right = false));
+  btnRotateRight.addEventListener("pointerleave", () => (state.keys.right = false));
+
+  document.getElementById("btnNextRing").addEventListener("click", () => {
+    if (state.rings.length) {
+      state.activeRing = (state.activeRing + 1) % state.rings.length;
+    }
+  });
   const gameHud = document.getElementById("gameHud");
+  const controlBar = document.getElementById("controlBar");
   const hudLevel = document.getElementById("hudLevel");
   const hudTimer = document.getElementById("hudTimer");
   const hudBearing = document.getElementById("hudBearing");
@@ -1022,6 +1043,7 @@
   function pauseGame() {
     state.isPlaying = false;
     gameHud.classList.add("hidden");
+    controlBar.classList.add("hidden");
     mainMenu.classList.remove("hidden");
   }
 
@@ -1034,6 +1056,7 @@
     storyIntroModal.classList.add("hidden");
     state.isPlaying = true;
     gameHud.classList.remove("hidden");
+    controlBar.classList.remove("hidden");
     updateHud();
   });
 
@@ -1084,9 +1107,13 @@
     if (e.key === "1") state.activeRing = 0;
     if (e.key === "2") state.activeRing = 1;
     if (e.key === "3") state.activeRing = 2;
-    if (e.key === "Tab" && state.isPlaying) {
+    if ((e.key === "Tab" || e.key === "ArrowUp" || e.key === "w" || e.key === "W") && state.isPlaying) {
       e.preventDefault();
       state.activeRing = (state.activeRing + 1) % state.rings.length;
+    }
+    if ((e.key === "ArrowDown" || e.key === "s" || e.key === "S") && state.isPlaying) {
+      e.preventDefault();
+      state.activeRing = (state.activeRing - 1 + state.rings.length) % state.rings.length;
     }
     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") state.keys.left = true;
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") state.keys.right = true;

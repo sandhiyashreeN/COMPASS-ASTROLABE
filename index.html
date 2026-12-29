@@ -48,6 +48,16 @@
     </div>
   </header>
 
+  <!-- In-Game Control Bar -->
+  <footer id="controlBar" class="control-bar hidden" aria-label="Astrolabe Controls">
+    <div class="control-buttons">
+      <button id="btnRotateLeft" class="ctrl-btn" type="button" aria-label="Rotate Left">↺ Rotate Left</button>
+      <button id="btnNextRing" class="ctrl-btn" type="button" aria-label="Switch Altitude Ring">◎ Next Ring</button>
+      <button id="btnRotateRight" class="ctrl-btn" type="button" aria-label="Rotate Right">Rotate Right ↻</button>
+    </div>
+    <p class="control-hint">Drag or use <kbd>A</kbd>/<kbd>D</kbd> / <kbd>←</kbd>/<kbd>→</kbd> to rotate · <kbd>W</kbd>/<kbd>S</kbd> / <kbd>↑</kbd>/<kbd>↓</kbd> to switch rings · <kbd>Shift</kbd> for precision</p>
+  </footer>
+
   <!-- Main Menu Overlay -->
   <div id="mainMenu" class="menu-overlay" role="dialog" aria-labelledby="gameTitle">
     <div class="menu-card">
@@ -83,9 +93,11 @@
     <div class="modal-card">
       <h2 id="instructionsTitle" class="modal-title">Instructions</h2>
       <ul class="instructions-list">
-        <li><strong>Aim the Compass:</strong> Move your cursor or finger to guide the magnetic needle.</li>
-        <li><strong>Chart Your Course:</strong> Use the astrolabe and sea chart to align bearings.</li>
-        <li><strong>Pause / Menu:</strong> Press <kbd>Esc</kbd> at any time to return to the main menu.</li>
+        <li><strong>Rotate Needle &amp; Ring:</strong> Drag with Mouse/Touch, or use <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd>.</li>
+        <li><strong>Switch Altitude Ring:</strong> Click a ring, press <kbd>1</kbd>–<kbd>3</kbd>, <kbd>Tab</kbd>, <kbd>W</kbd>/<kbd>S</kbd>, or <kbd>↑</kbd>/<kbd>↓</kbd>.</li>
+        <li><strong>Precision Mode:</strong> Hold <kbd>Shift</kbd> while rotating for fine control.</li>
+        <li><strong>Identify Stars:</strong> Click the highlighted target star to lock its bearing for triangulation.</li>
+        <li><strong>Pause / Menu:</strong> Press <kbd>Esc</kbd> or click <strong>Pause</strong> at any time.</li>
       </ul>
       <button id="btnCloseInstructions" class="menu-btn primary" type="button">Back</button>
     </div>
